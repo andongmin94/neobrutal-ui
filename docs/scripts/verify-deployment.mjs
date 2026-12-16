@@ -90,8 +90,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const expectedCommit = process.env.EXPECTED_COMMIT?.toLowerCase();
   const origin = new URL(process.env.DOCS_TEST_URL ?? "https://neobrutal-ui.andongmin.com").origin;
   assert.match(expectedCommit ?? "", /^[\da-f]{40}$/, "EXPECTED_COMMIT must be a full Git SHA");
-  const deadline = Date.now() + 5 * 60_000;
-  const signal = AbortSignal.timeout(5 * 60_000);
+  // Cloudflare queues the three sites when their main branches update together.
+  const waitMs = 10 * 60_000;
+  const deadline = Date.now() + waitMs;
+  const signal = AbortSignal.timeout(waitMs);
   let lastFailure = "deployment marker not checked";
   while (Date.now() < deadline) {
     try {
