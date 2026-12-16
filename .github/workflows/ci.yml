@@ -3,12 +3,11 @@ name: Verify
 on:
   pull_request:
   push:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
     inputs:
       comprehensive:
-        description: Run all browser projects and fresh installation checks
+        description: Run extended browser and installation checks
         type: boolean
         default: false
 
@@ -27,7 +26,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          node-version: 24
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: |
             registry/package-lock.json
@@ -180,7 +179,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          node-version: 24
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: |
             registry/package-lock.json
@@ -217,7 +216,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          node-version: 24
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: registry/package-lock.json
       - name: Build registry installation inputs
@@ -234,46 +233,3 @@ jobs:
           retention-days: 3
           if-no-files-found: ignore
           path: docs/test-results/independent-items
-
-  verify-deployment:
-    name: Production smoke
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: |
-            registry/package-lock.json
-            docs/package-lock.json
-      - name: Install verification dependencies
-        run: |
-          npm ci --prefix registry
-          npm ci --prefix docs
-      - name: Build registry verification inputs
-        run: npm run build --prefix registry
-      - name: Wait for the current production documentation
-        working-directory: docs
-        env:
-          DOCS_TEST_URL: https://neobrutal-ui.andongmin.com
-          EXPECTED_COMMIT: ${{ github.sha }}
-        run: npm run verify:deployment
-      - name: Install browser engine
-        working-directory: docs
-        run: npx playwright install --with-deps chromium
-      - name: Check core production paths
-        working-directory: docs
-        env:
-          DOCS_TEST_URL: https://neobrutal-ui.andongmin.com
-        run: npm run test:browser:smoke
-      - name: Save production smoke evidence
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: production-smoke
-          retention-days: 14
-          if-no-files-found: error
-          path: docs/playwright-report-smoke

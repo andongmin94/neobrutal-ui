@@ -173,8 +173,10 @@ Do not hand-edit generated copies.
 
 Documentation lives in `docs/content`, interactive examples in `docs/src/examples`, and the
 site UI in `docs/src/site`. Update a component's examples and documentation alongside its source.
-See [AGENTS.md](AGENTS.md) for conventions, [QUALITY.md](QUALITY.md) for release checks, and
-[the CI workflow](.github/workflows/ci.yml) for the complete verification sequence.
+See [AGENTS.md](AGENTS.md) for conventions and [QUALITY.md](QUALITY.md) for release checks.
+[Verify](.github/workflows/ci.yml) runs on pull requests and pushes to `main`.
+[Published registry](.github/workflows/verify-published-registry.yml) checks the deployed commit,
+registry responses and core browser interactions.
 
 Deploy the documentation with Cloudflare Workers Static Assets using
 [`docs/wrangler.jsonc`](docs/wrangler.jsonc). In Workers Builds, connect this repository's
