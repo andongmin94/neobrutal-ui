@@ -294,8 +294,16 @@ test("scroll area has a name and renders both overflowing axes", async ({ page }
     await expect(bar).toHaveCSS("opacity", "1");
   }
   await expect(canvas.locator('[data-slot="scroll-area-corner"]')).toBeVisible();
+  // Chromium can drop a perpendicular key on the last frame of native scrolling.
+  const horizontalScroll = await viewport.evaluateHandle((node) => ({
+    finished: new Promise<void>((resolve) =>
+      node.addEventListener("scrollend", () => resolve(), { once: true }),
+    ),
+  }));
   await page.keyboard.press("ArrowRight");
   await expect.poll(() => viewport.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+  await horizontalScroll.evaluate((scroll) => scroll.finished);
+  await expect(viewport).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect.poll(() => viewport.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
 });
