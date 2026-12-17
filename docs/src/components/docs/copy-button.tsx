@@ -1,13 +1,17 @@
 "use client";
 
 import { Check, Copy } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 
-export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
-  const [result, setResult] = useState<{ text: string; status: "copied" | "failed" } | null>(null);
+type CopySource = string | RefObject<HTMLPreElement | null>;
+
+export function CopyButton({ source, label = "Copy" }: { source: CopySource; label?: string }) {
+  const [result, setResult] = useState<{ source: CopySource; status: "copied" | "failed" } | null>(
+    null,
+  );
   const latestCopy = useRef<object | undefined>(undefined);
   const resetTimer = useRef<number | undefined>(undefined);
-  const state = result?.text === text ? result.status : "idle";
+  const state = result?.source === source ? result.status : "idle";
 
   useEffect(
     () => () => {
@@ -23,12 +27,14 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
     window.clearTimeout(resetTimer.current);
     let status: "copied" | "failed" = "copied";
     try {
+      const text = typeof source === "string" ? source : source.current?.textContent;
+      if (!text) throw new Error("No code to copy");
       await navigator.clipboard.writeText(text);
     } catch {
       status = "failed";
     }
     if (latestCopy.current !== request) return;
-    setResult({ text, status });
+    setResult({ source, status });
     resetTimer.current = window.setTimeout(() => setResult(null), 1600);
   }
 

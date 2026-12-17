@@ -45,12 +45,14 @@ const config = {
 
 export default function Component() {
   const [service, setService] = useState<keyof typeof samples>("API");
-  const data = samples[service].map(([p50, p95], index) => ({ day: days[index], p50, p95 }));
+  const data = samples[service]
+    .map(([p50, p95], index) => ({ day: days[index], p50, p95 }))
+    .filter((row) => Number.isFinite(row.p50) && Number.isFinite(row.p95));
   const breaches = data.filter((row) => row.p95 > budget);
-  const worst = Math.max(...data.map((row) => row.p95));
+  const worst = data.length ? Math.max(...data.map((row) => row.p95)) : null;
 
   return (
-    <Card className="h-full min-w-0" data-chart-recipe="latency">
+    <Card className="h-full min-w-0 [overflow-wrap:anywhere]" data-chart-recipe="latency">
       <CardHeader>
         <p className="font-mono text-xs uppercase tracking-widest">03 / Watch the tail</p>
         <CardTitle>
@@ -70,7 +72,9 @@ export default function Component() {
         <dl className="grid grid-cols-2 gap-4 border-y-2 border-border py-4" aria-live="polite">
           <div>
             <dt className="text-xs text-foreground/75">Worst daily p95</dt>
-            <dd className="mt-1 text-2xl font-heading tabular-nums">{worst} ms</dd>
+            <dd className="mt-1 text-2xl font-heading tabular-nums">
+              {worst === null ? "—" : `${worst} ms`}
+            </dd>
           </div>
           <div>
             <dt className="text-xs text-foreground/75">Days over budget</dt>
@@ -119,9 +123,11 @@ export default function Component() {
           Solid + dots: p95 / long dash: p50 / dotted horizontal line: 300 ms budget.
         </p>
         <output className="border-l-4 border-main pl-3 text-sm leading-6">
-          {breaches.length
-            ? `Daily p95 exceeded budget on ${breaches.map((row) => row.day).join(", ")}.`
-            : "Every daily p95 stayed within budget."}
+          {!data.length
+            ? "No latency measurements for this service."
+            : breaches.length
+              ? `Daily p95 exceeded budget on ${breaches.map((row) => row.day).join(", ")}.`
+              : "Every daily p95 stayed within budget."}
         </output>
         <details className="min-w-0 border-t-2 border-border pt-4">
           <summary className="cursor-pointer text-sm font-heading">View latency data</summary>

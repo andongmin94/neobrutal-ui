@@ -9,6 +9,7 @@ import {
   ChartSelect,
   ChartTooltip,
   ChartTooltipContent,
+  formatChartShare,
   type ChartConfig,
 } from "@/components/ui/chart";
 
@@ -19,25 +20,21 @@ const periods = {
 const workstreams = ["Design", "Build", "Test", "Operations"];
 const config = {
   hours: { label: "Hours" },
-  Design: { label: "Design", color: "var(--chart-1)" },
-  Build: { label: "Build", color: "var(--chart-2)" },
-  Test: { label: "Test", color: "var(--chart-3)" },
-  Operations: { label: "Operations", color: "var(--chart-4)" },
 } satisfies ChartConfig;
 
 export default function ChartWorkAllocation() {
   const [period, setPeriod] = useState<keyof typeof periods>("Current");
-  const [selected, setSelected] = useState("Design");
+  const [selected, setSelected] = useState(workstreams[0]);
   const data = workstreams.map((work, index) => ({
     work,
     hours: periods[period][index],
-    fill: `var(--color-${work})`,
+    fill: `var(--chart-${index + 1})`,
   }));
   const total = data.reduce((sum, row) => sum + row.hours, 0);
   const selectedRow = data.find((row) => row.work === selected)!;
 
   return (
-    <Card className="min-w-0" data-chart-recipe="allocation">
+    <Card className="min-w-0 [overflow-wrap:anywhere]" data-chart-recipe="allocation">
       <CardHeader>
         <p className="font-mono text-xs uppercase tracking-widest">
           Allocation / Read the whole and its parts
@@ -68,7 +65,7 @@ export default function ChartWorkAllocation() {
           {[
             ["Total planned", `${total} h`],
             [selected, `${selectedRow.hours} h`],
-            ["Share of total", `${((selectedRow.hours / total) * 100).toFixed(1)}%`],
+            ["Share of total", formatChartShare(selectedRow.hours, total)],
           ].map(([label, value]) => (
             <div key={label}>
               <dt className="text-xs">{label}</dt>
@@ -77,38 +74,41 @@ export default function ChartWorkAllocation() {
           ))}
         </dl>
         <figure aria-label="Planned hours by workstream" className="min-w-0">
-          <ChartContainer
-            config={config}
-            className="mx-auto h-72 w-full max-w-md min-w-0 aspect-auto"
-          >
-            <PieChart accessibilityLayer>
-              <ChartTooltip
-                content={
-                  <ChartTooltipContent
-                    nameKey="work"
-                    hideLabel
-                    formatter={(value, _name, item) => `${item.payload.work}: ${value} h`}
-                  />
-                }
-              />
-              <Pie
-                data={data}
-                dataKey="hours"
-                nameKey="work"
-                startAngle={0}
-                endAngle={-360}
-                innerRadius="55%"
-                outerRadius="85%"
-                paddingAngle={3}
-                stroke="var(--border)"
-                strokeWidth={2}
-                isAnimationActive={false}
-              />
-            </PieChart>
-          </ChartContainer>
+          {total > 0 && (
+            <ChartContainer
+              config={config}
+              className="mx-auto h-72 w-full max-w-md min-w-0 aspect-auto"
+            >
+              <PieChart accessibilityLayer>
+                <ChartTooltip
+                  content={
+                    <ChartTooltipContent
+                      nameKey="work"
+                      hideLabel
+                      formatter={(value, _name, item) => `${item.payload.work}: ${value} h`}
+                    />
+                  }
+                />
+                <Pie
+                  data={data}
+                  dataKey="hours"
+                  nameKey="work"
+                  startAngle={0}
+                  endAngle={-360}
+                  innerRadius="55%"
+                  outerRadius="85%"
+                  paddingAngle={3}
+                  stroke="var(--border)"
+                  strokeWidth={2}
+                  isAnimationActive={false}
+                />
+              </PieChart>
+            </ChartContainer>
+          )}
           <figcaption className="mt-3 text-xs leading-5">
-            Clockwise from the right: Design, Build, Test, Operations. Use the inspector or table
-            for exact values without relying on color.
+            {total
+              ? `Clockwise from the right: ${workstreams.join(", ")}. Use the inspector or table for exact values without relying on color.`
+              : "No hours planned for this period."}
           </figcaption>
         </figure>
         <output className="border-l-4 border-main pl-3 text-sm leading-6">
@@ -138,7 +138,7 @@ export default function ChartWorkAllocation() {
                     {selected === row.work && <span className="sr-only">, selected</span>}
                   </th>
                   <td>{row.hours}</td>
-                  <td>{((row.hours / total) * 100).toFixed(1)}%</td>
+                  <td>{formatChartShare(row.hours, total)}</td>
                 </tr>
               ))}
             </tbody>

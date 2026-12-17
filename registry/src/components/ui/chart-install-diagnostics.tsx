@@ -9,6 +9,7 @@ import {
   ChartSelect,
   ChartTooltip,
   ChartTooltipContent,
+  formatChartShare,
   type ChartConfig,
 } from "@/components/ui/chart";
 
@@ -36,7 +37,7 @@ export default function ChartInstallDiagnostics() {
   const data = [{ profile, ...trace }];
 
   return (
-    <Card className="min-w-0" data-chart-recipe="diagnostics">
+    <Card className="min-w-0 [overflow-wrap:anywhere]" data-chart-recipe="diagnostics">
       <CardHeader>
         <p className="font-mono text-xs uppercase tracking-widest">
           Diagnostics / Locate the bottleneck
@@ -69,8 +70,8 @@ export default function ChartInstallDiagnostics() {
         <dl className="grid gap-4 border-y-2 border-border py-4 sm:grid-cols-3" aria-live="polite">
           {[
             ["Total duration", formatDuration(total)],
-            ["Longest stage", config[largest].label],
-            ["Longest-stage share", `${((trace[largest] / total) * 100).toFixed(1)}%`],
+            ["Longest stage", total ? config[largest].label : "—"],
+            ["Longest-stage share", formatChartShare(trace[largest], total)],
           ].map(([label, value]) => (
             <div key={label}>
               <dt className="text-xs">{label}</dt>
@@ -126,13 +127,14 @@ export default function ChartInstallDiagnostics() {
             </BarChart>
           </ChartContainer>
           <figcaption className="mt-3 text-xs leading-5">
-            Left to right: Resolve, Download, Transform, Write. These sequential stages add up to
-            the total; parallel work cannot be interpreted this way.
+            Left to right: {stages.map((stage) => config[stage].label).join(", ")}. These sequential
+            stages add up to the total; parallel work cannot be interpreted this way.
           </figcaption>
         </figure>
         <output className="border-l-4 border-main pl-3 text-sm leading-6">
-          {config[largest].label} takes {formatDuration(trace[largest])} of {formatDuration(total)}.
-          Unit changes only affect formatting, not the underlying measurements.
+          {total
+            ? `${config[largest].label} takes ${formatDuration(trace[largest])} of ${formatDuration(total)}. Unit changes only affect formatting, not the underlying measurements.`
+            : "No elapsed time was recorded for these stages."}
         </output>
         <details className="min-w-0 border-t-2 border-border pt-4">
           <summary className="cursor-pointer text-sm font-heading">View installation data</summary>
@@ -157,7 +159,7 @@ export default function ChartInstallDiagnostics() {
                     {config[key].label}
                   </th>
                   <td>{formatDuration(trace[key])}</td>
-                  <td>{((trace[key] / total) * 100).toFixed(1)}%</td>
+                  <td>{formatChartShare(trace[key], total)}</td>
                 </tr>
               ))}
             </tbody>

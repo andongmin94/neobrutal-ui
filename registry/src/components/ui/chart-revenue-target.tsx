@@ -9,6 +9,7 @@ import {
   ChartSelect,
   ChartTooltip,
   ChartTooltipContent,
+  formatChartShare,
   type ChartConfig,
 } from "@/components/ui/chart";
 
@@ -34,7 +35,9 @@ const money = new Intl.NumberFormat("en-US", {
 
 export default function Component() {
   const [range, setRange] = useState("4");
-  const data = weeks.slice(-Number(range));
+  const data = weeks
+    .slice(-Number(range))
+    .filter((row) => Number.isFinite(row.revenue) && Number.isFinite(row.target));
   const revenue = data.reduce((total, row) => total + row.revenue, 0);
   const target = data.reduce((total, row) => total + row.target, 0);
   const gap = revenue - target;
@@ -123,8 +126,10 @@ export default function Component() {
           </ChartContainer>
         </figure>
         <output className="border-l-4 border-main pl-3 text-sm leading-6">
-          {((revenue / target) * 100).toFixed(1)}% of target achieved. {belowTarget} of{" "}
-          {data.length} weeks below plan.
+          {target > 0
+            ? `${formatChartShare(revenue, target)} of target achieved.`
+            : "No positive target for this period."}{" "}
+          {belowTarget} of {data.length} weeks below plan.
         </output>
         <details className="min-w-0 border-t-2 border-border pt-4">
           <summary className="cursor-pointer text-sm font-heading">View revenue data</summary>
@@ -132,7 +137,7 @@ export default function Component() {
           <section tabIndex={0} aria-label="Revenue values" className="mt-3 overflow-x-auto">
             <table className="w-full text-left text-xs tabular-nums">
               <caption className="pb-3 text-left text-foreground/75">
-                The same {data.length} weeks shown in the chart. USD.
+                {data.length} weeks with both revenue and target values. USD.
               </caption>
               <thead>
                 <tr>

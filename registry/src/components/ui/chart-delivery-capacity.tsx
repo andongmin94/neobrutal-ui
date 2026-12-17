@@ -36,12 +36,14 @@ const signed = (value: number) => `${value > 0 ? "+" : ""}${value}`;
 export default function ChartDeliveryCapacity() {
   const [team, setTeam] = useState<keyof typeof teams>("Product");
   const [view, setView] = useState("compare");
-  const data = teams[team].map(([planned, delivered], index) => ({
-    sprint: `S${index + 1}`,
-    planned,
-    delivered,
-    variance: delivered - planned,
-  }));
+  const data = teams[team]
+    .map(([planned, delivered], index) => ({
+      sprint: `S${index + 1}`,
+      planned,
+      delivered,
+      variance: delivered - planned,
+    }))
+    .filter((row) => Number.isFinite(row.planned) && Number.isFinite(row.delivered));
   const planned = data.reduce((total, row) => total + row.planned, 0);
   const delivered = data.reduce((total, row) => total + row.delivered, 0);
   const metPlan = data.filter((row) => row.variance >= 0).length;
@@ -169,7 +171,7 @@ export default function ChartDeliveryCapacity() {
           <summary className="cursor-pointer text-sm font-heading">View delivery data</summary>
           <table className="mt-3 w-full text-left text-xs tabular-nums">
             <caption className="pb-3 text-left">
-              {team}. Item counts for the same four sprints.
+              {team}. Item counts for {data.length} sprints with both measurements.
             </caption>
             <thead>
               <tr>

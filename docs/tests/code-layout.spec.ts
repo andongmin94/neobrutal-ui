@@ -89,22 +89,28 @@ test("installation notice, tabs and command have separate, usable layouts", asyn
   );
 });
 
+async function expectSourceCopy(block: Locator) {
+  const content = await block.locator("pre").innerText();
+  expect(content.trim()).not.toBe("");
+  await block.getByRole("button", { name: "Copy", exact: true }).click();
+  await expect(block.getByRole("button", { name: "Copied", exact: true })).toBeVisible();
+  const copied = await block.page().evaluate(() => navigator.clipboard.readText());
+  // Windows uses CRLF on the native clipboard; preserve every other source character.
+  expect(copied.replaceAll("\r\n", "\n").trim()).toBe(content.trim());
+}
+
 test("usage code grows naturally while full source remains contained", async ({ page }) => {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/docs/drawer");
   const usage = page.locator(".docs-code:visible").first();
   await expectCompactCode(usage);
-  const content = await usage.locator("pre").innerText();
-  await usage.getByRole("button", { name: "Copy", exact: true }).click();
-  await expect(usage.getByRole("button", { name: "Copied", exact: true })).toBeVisible();
-  const copied = await page.evaluate(() => navigator.clipboard.readText());
-  // Windows uses CRLF on the native clipboard; preserve every other source character.
-  expect(copied.replaceAll("\r\n", "\n").trim()).toBe(content.trim());
+  await expectSourceCopy(usage);
 
   const preview = page.locator(".component-preview").first();
   await preview.getByRole("tab", { name: "Code", exact: true }).click();
   const previewCode = preview.locator(".docs-code").first();
   await expectCompactCode(previewCode, "contained");
+  await expectSourceCopy(previewCode);
 
   await page.setViewportSize({ width: 320, height: 844 });
   await expectCompactCode(previewCode, "contained");

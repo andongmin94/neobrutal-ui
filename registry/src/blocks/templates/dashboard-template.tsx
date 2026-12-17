@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Progress, ProgressLabel, ProgressValue } from "@/components/ui/progress";
 
-type Task = {
+export type DashboardTask = {
   id: string;
   title: string;
   project: string;
@@ -19,7 +19,7 @@ type Task = {
 
 type StatusFilter = "all" | "open" | "done";
 
-const INITIAL_TASKS: Task[] = [
+const INITIAL_TASKS: DashboardTask[] = [
   {
     id: "brief",
     title: "Finalize the product brief",
@@ -71,15 +71,18 @@ const INITIAL_TASKS: Task[] = [
   },
 ];
 
-const PROJECTS = ["Website refresh", "Design system", "Customer research"];
 const FILTERS: { label: string; value: StatusFilter }[] = [
   { label: "All", value: "all" },
   { label: "Open", value: "open" },
   { label: "Done", value: "done" },
 ];
 
-export default function DashboardTemplate() {
-  const [tasks, setTasks] = React.useState(INITIAL_TASKS);
+export default function DashboardTemplate({
+  initialTasks = INITIAL_TASKS,
+}: {
+  initialTasks?: readonly DashboardTask[];
+}) {
+  const [tasks, setTasks] = React.useState(initialTasks);
   const [query, setQuery] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<StatusFilter>("all");
   const [feedback, setFeedback] = React.useState("");
@@ -88,8 +91,9 @@ export default function DashboardTemplate() {
 
   const completeCount = tasks.filter((task) => task.done).length;
   const openCount = tasks.length - completeCount;
-  const completion = Math.round((completeCount / tasks.length) * 100);
-  const activeProjects = PROJECTS.filter((project) =>
+  const completion = tasks.length ? Math.round((completeCount / tasks.length) * 100) : 0;
+  const projects = [...new Set(tasks.map((task) => task.project))];
+  const activeProjects = projects.filter((project) =>
     tasks.some((task) => task.project === project && !task.done),
   ).length;
   const normalizedQuery = query.trim().toLowerCase();
@@ -107,14 +111,14 @@ export default function DashboardTemplate() {
     searchRef.current?.focus();
   };
 
-  const resetDemo = () => {
-    setTasks(INITIAL_TASKS);
+  const resetTasks = () => {
+    setTasks(initialTasks);
     clearFilters();
-    setFeedback("Sample tasks restored. All filters cleared.");
+    setFeedback("Initial tasks restored. All filters cleared.");
   };
 
   return (
-    <div className="min-h-dvh bg-background text-foreground">
+    <div className="min-h-dvh bg-background text-foreground wrap-anywhere">
       <header className="border-b-2 border-border bg-secondary-background">
         <div className="mx-auto flex min-h-16 max-w-screen-xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2.5 font-heading">
@@ -141,9 +145,9 @@ export default function DashboardTemplate() {
               whole workspace update.
             </p>
           </div>
-          <Button type="button" variant="neutral" onClick={resetDemo}>
+          <Button type="button" variant="neutral" onClick={resetTasks}>
             <RotateCcw aria-hidden="true" />
-            Reset demo
+            {initialTasks === INITIAL_TASKS ? "Reset demo" : "Reset tasks"}
           </Button>
         </div>
 
@@ -152,7 +156,7 @@ export default function DashboardTemplate() {
             {
               label: "Active projects",
               value: activeProjects,
-              detail: `${PROJECTS.length} projects in this workspace`,
+              detail: `${projects.length} ${projects.length === 1 ? "project" : "projects"} in this workspace`,
             },
             {
               label: "Open tasks",
@@ -260,6 +264,8 @@ export default function DashboardTemplate() {
                   </li>
                 ))}
               </ul>
+            ) : tasks.length === 0 ? (
+              <h3 className="px-5 py-12 text-center font-heading">No tasks yet</h3>
             ) : (
               <div className="grid justify-items-center gap-3 px-5 py-12 text-center">
                 <Search aria-hidden="true" className="size-6 text-foreground/60" />
@@ -284,11 +290,13 @@ export default function DashboardTemplate() {
                   Project progress
                 </h2>
                 <p className="mt-1 text-xs leading-5 text-foreground/60">
-                  All tasks, regardless of the current filters.
+                  {projects.length
+                    ? "All tasks, regardless of the current filters."
+                    : "Project progress will appear when there are tasks."}
                 </p>
               </div>
               <div className="divide-y-2 divide-border">
-                {PROJECTS.map((project) => {
+                {projects.map((project) => {
                   const projectTasks = tasks.filter((task) => task.project === project);
                   const doneCount = projectTasks.filter((task) => task.done).length;
                   return (
@@ -306,22 +314,24 @@ export default function DashboardTemplate() {
               </div>
             </section>
 
-            <div className="border-l-4 border-main py-1 pl-4">
-              <CheckCheck aria-hidden="true" className="mb-2 size-5" />
-              <h2 className="text-sm font-heading">
-                {openCount ? "One task at a time." : "Everything is wrapped up."}
-              </h2>
-              <p className="mt-2 text-sm leading-6 text-foreground/70">
-                {openCount
-                  ? `${openCount} tasks left across ${activeProjects} projects. A small next step moves the whole team forward.`
-                  : "Every project is complete. Reset the demo to explore the workflow again."}
-              </p>
-            </div>
+            {tasks.length > 0 && (
+              <div className="border-l-4 border-main py-1 pl-4">
+                <CheckCheck aria-hidden="true" className="mb-2 size-5" />
+                <h2 className="text-sm font-heading">
+                  {openCount ? "One task at a time." : "Everything is wrapped up."}
+                </h2>
+                <p className="mt-2 text-sm leading-6 text-foreground/70">
+                  {openCount
+                    ? `${openCount} ${openCount === 1 ? "task" : "tasks"} left across ${activeProjects} ${activeProjects === 1 ? "project" : "projects"}. A small next step moves the whole team forward.`
+                    : "Every project is complete."}
+                </p>
+              </div>
+            )}
           </aside>
         </div>
 
         <footer className="space-y-2 border-t-2 border-border pt-4 text-xs leading-5 text-foreground/70">
-          <p>Sample workspace. Changes stay on this page and reset when you refresh.</p>
+          <p>Changes stay on this page and reset when you refresh.</p>
           <p role="status" className="min-h-5 text-foreground">
             {feedback}
           </p>

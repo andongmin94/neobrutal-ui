@@ -41,6 +41,10 @@ const SAFE_COLOR_FUNCTIONS = new Set([
 const INITIAL_DIMENSION = { width: 320, height: 200 } as const;
 type TooltipNameType = number | string;
 
+export function formatChartShare(value: number, total: number) {
+  return total > 0 ? `${((value / total) * 100).toFixed(1)}%` : "—";
+}
+
 export type ChartConfig = Record<
   string,
   {
@@ -238,7 +242,7 @@ function ChartTooltipContent({
       aria-live={accessibilityLayer ? "assertive" : undefined}
       {...htmlProps}
       className={cn(
-        "grid min-w-32 items-start gap-1.5 rounded-base border-2 border-border bg-background px-2.5 py-1.5 text-xs font-base shadow-shadow",
+        "grid min-w-32 max-w-[min(16rem,65vw)] items-start gap-1.5 rounded-base border-2 border-border bg-background px-2.5 py-1.5 text-xs font-base shadow-shadow [overflow-wrap:anywhere]",
         className,
         htmlProps?.className,
       )}
@@ -246,12 +250,12 @@ function ChartTooltipContent({
       {!nestLabel ? tooltipLabel : null}
       <div className="grid gap-1.5">
         {payload.map((item, index) => {
-          if (item.type === "none") return null;
+          if (item.type === "none" || item.value == null) return null;
           const key = `${nameKey ?? item.dataKey ?? item.name ?? "value"}`;
           const itemConfig = getPayloadConfigFromPayload(config, item, key);
           const indicatorColor = color ?? item.payload?.fill ?? item.color;
           let formatted: React.ReactNode;
-          if (formatter && item.value !== undefined && item.name != null) {
+          if (formatter && item.name != null) {
             formatted = formatter(item.value, item.name, item, index, payload);
             if (formatted == null) return null;
           }
@@ -259,11 +263,9 @@ function ChartTooltipContent({
           const displayName = formattedTuple ? formattedTuple[1] : (itemConfig?.label ?? item.name);
           const displayValue = formattedTuple
             ? formattedTuple[0]
-            : item.value == null
-              ? null
-              : typeof item.value === "number"
-                ? item.value.toLocaleString()
-                : String(item.value);
+            : typeof item.value === "number"
+              ? item.value.toLocaleString()
+              : String(item.value);
 
           return (
             <div
@@ -309,7 +311,7 @@ function ChartTooltipContent({
                     ))}
                   <div
                     className={cn(
-                      "flex flex-1 justify-between leading-none",
+                      "flex flex-1 justify-between gap-2 leading-tight",
                       nestLabel ? "items-end" : "items-center",
                     )}
                   >
@@ -358,7 +360,7 @@ function ChartLegendContent({
     <div
       {...htmlProps}
       className={cn(
-        "flex items-center justify-center gap-4",
+        "flex flex-wrap items-center justify-center gap-4 [overflow-wrap:anywhere]",
         verticalAlign === "top" ? "pb-3" : "pt-3",
         className,
         htmlProps?.className,
@@ -466,13 +468,13 @@ function ChartSelect({
           align="start"
           sideOffset={8}
           collisionPadding={12}
-          className="max-h-[min(20rem,var(--available-height))] w-(--anchor-width) max-w-(--available-width) bg-secondary-background p-1 text-foreground shadow-shadow [&_[data-slot=select-scroll-up-button]]:bg-secondary-background [&_[data-slot=select-scroll-down-button]]:bg-secondary-background"
+          className="max-h-[min(20rem,var(--available-height))] w-(--anchor-width) max-w-(--available-width) bg-secondary-background p-1 text-foreground shadow-shadow [overflow-wrap:anywhere] [&_[data-slot=select-scroll-up-button]]:bg-secondary-background [&_[data-slot=select-scroll-down-button]]:bg-secondary-background"
         >
           {options.map((option) => (
             <SelectItem
               key={option.value}
               value={option.value}
-              className="min-h-10 cursor-pointer py-2 data-highlighted:border-transparent data-highlighted:outline-2 data-highlighted:outline-solid data-highlighted:-outline-offset-4 data-highlighted:outline-foreground data-selected:data-highlighted:outline-main-foreground data-selected:bg-main data-selected:font-heading data-selected:text-main-foreground [&>span:first-child]:min-w-0 [&>span:first-child]:shrink [&>span:first-child]:whitespace-normal"
+              className="min-h-10 cursor-pointer py-2 data-highlighted:border-transparent data-highlighted:outline-2 data-highlighted:outline-solid data-highlighted:-outline-offset-4 data-highlighted:outline-foreground data-selected:data-highlighted:outline-main-foreground data-selected:bg-main data-selected:font-heading data-selected:text-main-foreground [&>:first-child]:min-w-0 [&>:first-child]:shrink [&>:first-child]:whitespace-normal"
             >
               {option.label}
             </SelectItem>

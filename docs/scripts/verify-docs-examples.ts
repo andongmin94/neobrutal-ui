@@ -34,11 +34,10 @@ function documentedInstallation(slug: string, document: string) {
   const itemByName = new Map(catalog.items.map((item) => [item.name, item]));
   const installed = new Set<string>();
   const modules = new Map<string, { installedPath: string; source: string }>();
-  // The installation guide starts with the shared base and the first Button.
+  // A reader can install the shared base without the introductory Button example.
   const packages = new Set(["react", "react-dom"]);
   const pending = [
     "neobrutal-ui",
-    "button",
     ...[...document.matchAll(/<Installation\b[^>]*\bcomponent="([\w-]+)"[^>]*>/g)].map(
       (match) => match[1],
     ),

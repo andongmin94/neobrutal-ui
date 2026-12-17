@@ -5,3 +5,28 @@ layout: page
 ---
 
 <SpecialPage kind="template-detail" slug="dashboard" />
+
+## Connect your tasks
+
+Pass tasks with unique IDs to `DashboardTemplate` in `app/dashboard/page.tsx`. Each task supplies
+`id`, `title`, `project`, `owner`, and a boolean `done`. The dashboard groups tasks by project name.
+
+```tsx
+import DashboardTemplate, { type DashboardTask } from "@/components/templates/dashboard-template";
+
+const tasks: DashboardTask[] = [
+  { id: "brief", title: "Review brief", project: "Studio", owner: "Jae", done: false },
+];
+
+export default function Page() {
+  return (
+    <main>
+      <DashboardTemplate initialTasks={tasks} />
+    </main>
+  );
+}
+```
+
+The dashboard uses `initialTasks` on mount and when you reset tasks. Pass an empty array to start
+without tasks, or omit the prop to use the demo. Search and status filters affect the list only.
+Completion changes stay on the page until you reset or reload.

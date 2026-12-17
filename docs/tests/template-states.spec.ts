@@ -9,7 +9,7 @@ import { createServer, type ViteDevServer } from "vite";
 import TEMPLATES from "../src/data/templates";
 
 type ClipboardRequest = { text: string; resolve: () => void; reject: () => void };
-type ClipboardWindow = Window & { templateCopyRequests: ClipboardRequest[] };
+type ClipboardWindow = typeof window & { templateCopyRequests: ClipboardRequest[] };
 
 async function openTemplate(page: Page, name: string) {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -89,6 +89,34 @@ test.describe("template consumer data", () => {
         await rm(cacheDirectory, { recursive: true, force: true, maxRetries: 3 });
       }
     }
+  });
+
+  test("CMS saves new drafts without overwriting imported posts", async ({ page }) => {
+    await page.goto(`${origin}?workspace`);
+    const rows = page.getByRole("region", { name: "Posts", exact: true }).getByRole("button");
+    await page.getByRole("button", { name: "New post" }).click();
+    await page.getByRole("textbox", { name: "Title", exact: true }).fill("Another draft");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(rows).toHaveCount(3);
+    await expect(rows.filter({ hasText: "Another draft" })).toHaveCount(1);
+    await expect(rows.filter({ hasText: "Imported" })).toHaveCount(2);
+  });
+
+  test("Dashboard filters and resets tasks without reverting to example projects", async ({
+    page,
+  }) => {
+    await page.goto(`${origin}?workspace`);
+    const progress = page.getByRole("progressbar", { name: "Athens" });
+    const task = page.getByRole("checkbox", { name: "Ship beta" });
+    await expect(page.getByRole("progressbar")).toHaveCount(1);
+    await expect(progress).toHaveAttribute("aria-valuenow", "50");
+    await page.getByRole("searchbox", { name: "Find a task" }).fill("Jae");
+    await expect(page.getByRole("checkbox")).toHaveCount(1);
+    await task.click();
+    await expect(progress).toHaveAttribute("aria-valuenow", "100");
+    await page.getByRole("button", { name: "Reset tasks" }).click();
+    await expect(task).not.toBeChecked();
+    await expect(progress).toHaveAttribute("aria-valuenow", "50");
   });
 
   test("Blog sorts publication times, filters topics and updates when application posts change", async ({
@@ -295,7 +323,8 @@ test.describe("template consumer data", () => {
 
 test("CMS editing a searched title keeps the same editor and input focus", async ({ page }) => {
   await openTemplate(page, "cms");
-  await page.getByRole("searchbox", { name: "Search posts" }).fill("July product update");
+  const search = page.getByRole("searchbox", { name: "Search posts" });
+  await search.fill("July product update");
   const title = page.getByRole("textbox", { name: "Title", exact: true });
   await title.fill("A revised release");
   await expect(title).toHaveValue("A revised release");
@@ -305,11 +334,13 @@ test("CMS editing a searched title keeps the same editor and input focus", async
   );
   await page.getByRole("textbox", { name: "Summary", exact: true }).fill("The edited summary");
   const save = page.getByRole("button", { name: "Save", exact: true });
-  await save.click();
+  await save.press("Enter");
   await expect(save).toBeDisabled();
   await expect(title).toHaveValue("A revised release");
-  await page.getByRole("button", { name: "Clear filters", exact: true }).click();
-  await expect(page.getByRole("searchbox", { name: "Search posts" })).toHaveValue("");
+  await expect(title).toBeFocused();
+  await page.getByRole("button", { name: "Clear filters", exact: true }).press("Enter");
+  await expect(search).toHaveValue("");
+  await expect(search).toBeFocused();
   await expect(
     page
       .getByRole("region", { name: "Posts", exact: true })
@@ -348,7 +379,8 @@ test("CMS empty filters recover to a post or a focused new draft", async ({ page
   const search = page.getByRole("searchbox", { name: "Search posts" });
   await search.fill("no-such-post-7319");
   await expect(page.getByRole("heading", { name: "No post selected" })).toBeVisible();
-  await page.getByRole("button", { name: "Clear filters", exact: true }).click();
+  await page.getByRole("button", { name: "Clear filters", exact: true }).press("Enter");
+  await expect(search).toBeFocused();
   await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(
     "July product update",
   );

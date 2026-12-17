@@ -32,13 +32,16 @@ const config = {
 export default function ChartBuildDuration() {
   const [range, setRange] = useState("6");
   const [series, setSeries] = useState("both");
-  const data = builds.slice(-Number(range));
-  const coldMean = data.reduce((total, row) => total + row.cold, 0) / data.length;
-  const warmMean = data.reduce((total, row) => total + row.warm, 0) / data.length;
+  const data = builds
+    .slice(-Number(range))
+    .filter((row) => Number.isFinite(row.cold) && Number.isFinite(row.warm));
+  const coldTotal = data.reduce((total, row) => total + row.cold, 0);
+  const warmTotal = data.reduce((total, row) => total + row.warm, 0);
+  const mean = (total: number) => (data.length ? `${(total / data.length).toFixed(1)} s` : "—");
   const breaches = data.filter((row) => row.cold > budget).length;
 
   return (
-    <Card className="min-w-0" data-chart-recipe="builds">
+    <Card className="min-w-0 [overflow-wrap:anywhere]" data-chart-recipe="builds">
       <CardHeader>
         <p className="font-mono text-xs uppercase tracking-widest">
           Builds / Make the comparison explicit
@@ -74,9 +77,9 @@ export default function ChartBuildDuration() {
         </div>
         <dl className="grid gap-4 border-y-2 border-border py-4 sm:grid-cols-3" aria-live="polite">
           {[
-            ["Mean cold run", `${coldMean.toFixed(1)} s`],
-            ["Mean cached run", `${warmMean.toFixed(1)} s`],
-            ["Mean time saved", `${(coldMean - warmMean).toFixed(1)} s`],
+            ["Mean cold run", mean(coldTotal)],
+            ["Mean cached run", mean(warmTotal)],
+            ["Mean time saved", mean(coldTotal - warmTotal)],
           ].map(([label, value]) => (
             <div key={label}>
               <dt className="text-xs">{label}</dt>
@@ -139,8 +142,9 @@ export default function ChartBuildDuration() {
           </figcaption>
         </figure>
         <output className="border-l-4 border-main pl-3 text-sm leading-6">
-          {breaches} of {data.length} cold runs exceeded budget. Summaries and the table compare
-          both runs even when a plotted series is hidden.
+          {data.length
+            ? `${breaches} of ${data.length} cold runs exceeded budget. Summaries and the table compare both runs even when a plotted series is hidden.`
+            : "No paired build times available for this period."}
         </output>
         <details className="min-w-0 border-t-2 border-border pt-4">
           <summary className="cursor-pointer text-sm font-heading">View build data</summary>

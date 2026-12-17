@@ -9,6 +9,7 @@ import {
   ChartSelect,
   ChartTooltip,
   ChartTooltipContent,
+  formatChartShare,
   type ChartConfig,
 } from "@/components/ui/chart";
 
@@ -32,7 +33,7 @@ export default function Component() {
   const largestDrop = drops.reduce((largest, drop) => (drop.lost > largest.lost ? drop : largest));
 
   return (
-    <Card className="h-full min-w-0" data-chart-recipe="conversion">
+    <Card className="h-full min-w-0 [overflow-wrap:anywhere]" data-chart-recipe="conversion">
       <CardHeader>
         <p className="font-mono text-xs uppercase tracking-widest">02 / Find the friction</p>
         <CardTitle>
@@ -53,7 +54,7 @@ export default function Component() {
           <div>
             <dt className="text-xs text-foreground/75">Visit to paid</dt>
             <dd className="mt-1 text-2xl font-heading tabular-nums">
-              {((counts[3] / counts[0]) * 100).toFixed(1)}%
+              {formatChartShare(counts[3], counts[0])}
             </dd>
           </div>
           <div>
@@ -96,8 +97,9 @@ export default function Component() {
           </ChartContainer>
         </figure>
         <output className="border-l-4 border-main pl-3 text-sm leading-6">
-          Largest drop: {largestDrop.from} → {largestDrop.to}. {number.format(largestDrop.lost)}{" "}
-          people did not reach the next stage.
+          {largestDrop.lost > 0
+            ? `Largest drop: ${largestDrop.from} → ${largestDrop.to}. ${number.format(largestDrop.lost)} people did not reach the next stage.`
+            : "No drop between stages."}
         </output>
         <details className="min-w-0 border-t-2 border-border pt-4">
           <summary className="cursor-pointer text-sm font-heading">View conversion data</summary>
@@ -121,9 +123,7 @@ export default function Component() {
                     {row.stage}
                   </th>
                   <td className="pr-3">{number.format(row.people)}</td>
-                  <td>
-                    {index === 0 ? "—" : `${((row.people / counts[index - 1]) * 100).toFixed(1)}%`}
-                  </td>
+                  <td>{index === 0 ? "—" : formatChartShare(row.people, counts[index - 1])}</td>
                 </tr>
               ))}
             </tbody>

@@ -9,6 +9,7 @@ import {
   ChartSelect,
   ChartTooltip,
   ChartTooltipContent,
+  formatChartShare,
   type ChartConfig,
 } from "@/components/ui/chart";
 
@@ -32,14 +33,16 @@ const number = new Intl.NumberFormat("en-US");
 export default function ChartReleaseActivity() {
   const [view, setView] = useState("count");
   const [range, setRange] = useState("6");
-  const data = releases.slice(-Number(range));
+  const data = releases
+    .slice(-Number(range))
+    .filter((row) => Number.isFinite(row.installs) && Number.isFinite(row.updates));
   const installs = data.reduce((total, row) => total + row.installs, 0);
   const updates = data.reduce((total, row) => total + row.updates, 0);
   const total = installs + updates;
   const share = view === "share";
 
   return (
-    <Card className="min-w-0" data-chart-recipe="activity">
+    <Card className="min-w-0 [overflow-wrap:anywhere]" data-chart-recipe="activity">
       <CardHeader>
         <p className="font-mono text-xs uppercase tracking-widest">
           Activity / Volume or composition?
@@ -76,7 +79,7 @@ export default function ChartReleaseActivity() {
           {[
             ["Total activity", number.format(total)],
             ["New installs", number.format(installs)],
-            ["Update share", `${((updates / total) * 100).toFixed(1)}%`],
+            ["Update share", formatChartShare(updates, total)],
           ].map(([label, value]) => (
             <div key={label}>
               <dt className="text-xs">{label}</dt>
@@ -146,7 +149,7 @@ export default function ChartReleaseActivity() {
         </figure>
         <output className="border-l-4 border-main pl-3 text-sm leading-6">
           {share
-            ? "Every release totals 100%. A larger share does not necessarily mean more events."
+            ? "Each release with activity totals 100%. A larger share does not necessarily mean more events."
             : "Stack height is total activity. The solid and dashed boundaries separate installs and updates."}
         </output>
         <details className="min-w-0 border-t-2 border-border pt-4">
@@ -172,7 +175,7 @@ export default function ChartReleaseActivity() {
                   </th>
                   <td>{row.installs}</td>
                   <td>{row.updates}</td>
-                  <td>{((row.updates / (row.installs + row.updates)) * 100).toFixed(1)}%</td>
+                  <td>{formatChartShare(row.updates, row.installs + row.updates)}</td>
                 </tr>
               ))}
             </tbody>

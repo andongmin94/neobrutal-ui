@@ -6,6 +6,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import BlogTemplate from "../src/components/templates/blog-template";
 import BlogPostTemplate from "../src/components/templates/blog-post-template";
+import CmsTemplate from "../src/components/templates/cms-template";
+import DashboardTemplate from "../src/components/templates/dashboard-template";
 import LinkHubTemplate from "../src/components/templates/link-hub-template";
 import { registryInstallCommand } from "../src/data/registry-endpoints";
 import TEMPLATES from "../src/data/templates";
@@ -54,6 +56,16 @@ test("template thumbnails render current templates rather than stale screenshot 
   assert.match(source, /<TemplateThumbnail>[\s\S]*?<TemplateDemo slug=\{template\.slug\}/);
   assert.doesNotMatch(source, /template\.preview|<iframe/);
   assert.ok(!fs.existsSync("public/template-previews"));
+});
+
+test("empty workspaces render without sample records or invalid percentages", () => {
+  const cms = renderToStaticMarkup(createElement(CmsTemplate, { initialPosts: [] }));
+  assert.match(cms, /Start your first post/);
+  assert.doesNotMatch(cms, /July product update/);
+  const dashboard = renderToStaticMarkup(createElement(DashboardTemplate, { initialTasks: [] }));
+  assert.match(dashboard, /No tasks yet/);
+  assert.match(dashboard, />0%<\/dd>/);
+  assert.doesNotMatch(dashboard, /NaN|Website refresh/);
 });
 
 test("blog sorts publication times, encodes reading links and preserves supplied posts", () => {

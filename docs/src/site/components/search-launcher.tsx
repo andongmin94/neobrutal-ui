@@ -241,7 +241,10 @@ export function SearchLauncher() {
                 <button
                   type="button"
                   disabled={query.isLoading}
-                  onClick={() => setRetry((value) => value + 1)}
+                  onClick={() => {
+                    input.current?.focus();
+                    setRetry((value) => value + 1);
+                  }}
                 >
                   Retry full-text search
                 </button>

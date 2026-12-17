@@ -12,9 +12,8 @@ import { Textarea } from "@/components/ui/textarea";
 type PostStatus = "draft" | "published";
 type StatusFilter = "all" | PostStatus;
 
-type Post = {
+export type CmsPost = {
   body: string;
-  dirty: boolean;
   id: string;
   status: PostStatus;
   summary: string;
@@ -22,11 +21,11 @@ type Post = {
   updatedLabel: string;
 };
 
+type Post = CmsPost & { dirty: boolean };
 type PostChanges = Partial<Pick<Post, "body" | "status" | "summary" | "title">>;
 
-const INITIAL_POSTS: Post[] = [
+const INITIAL_POSTS: CmsPost[] = [
   {
-    dirty: false,
     body: "This release brings clearer ownership, faster search, and a simpler review queue.\n\nStart with the updated workspace overview, then review the changes with your team.",
     id: "post-105",
     status: "published",
@@ -35,7 +34,6 @@ const INITIAL_POSTS: Post[] = [
     updatedLabel: "12 min",
   },
   {
-    dirty: false,
     body: "Start with one shared space. Assign an owner to each area, write down the naming rules, and invite a small group to test the workflow.",
     id: "post-104",
     status: "draft",
@@ -44,7 +42,6 @@ const INITIAL_POSTS: Post[] = [
     updatedLabel: "38 min",
   },
   {
-    dirty: false,
     body: "The team replaced scattered feedback with a single review queue. Every draft now has a named reviewer and a clear next action.",
     id: "post-103",
     status: "published",
@@ -53,7 +50,6 @@ const INITIAL_POSTS: Post[] = [
     updatedLabel: "2 hr",
   },
   {
-    dirty: false,
     body: "Check ownership and access. Read the page on a narrow screen. Test every link and confirm that the contact details are current.",
     id: "post-102",
     status: "draft",
@@ -62,7 +58,6 @@ const INITIAL_POSTS: Post[] = [
     updatedLabel: "Yesterday",
   },
   {
-    dirty: false,
     body: "Route each request to one responsible team. Keep unassigned requests visible and review routing rules when the team changes.",
     id: "post-101",
     status: "published",
@@ -302,7 +297,7 @@ function EmptyPostEditor({
   onClearFilters,
   onCreatePost,
 }: {
-  onClearFilters: () => void;
+  onClearFilters?: () => void;
   onCreatePost: () => void;
 }) {
   return (
@@ -312,12 +307,16 @@ function EmptyPostEditor({
         No post selected
       </h2>
       <p className="max-w-xs text-sm text-foreground/60">
-        Clear the current filters or start a new post.
+        {onClearFilters
+          ? "Clear the current filters or start a new post."
+          : "Start your first post."}
       </p>
       <div className="mt-2 flex flex-wrap justify-center gap-3">
-        <Button type="button" variant="neutral" onClick={onClearFilters}>
-          Clear filters
-        </Button>
+        {onClearFilters && (
+          <Button type="button" variant="neutral" onClick={onClearFilters}>
+            Clear filters
+          </Button>
+        )}
         <Button type="button" onClick={onCreatePost}>
           <Plus aria-hidden="true" />
           New post
@@ -327,15 +326,20 @@ function EmptyPostEditor({
   );
 }
 
-export default function CmsTemplate() {
-  const [posts, setPosts] = React.useState<Post[]>(INITIAL_POSTS);
-  const [savedPosts, setSavedPosts] = React.useState<Post[]>(INITIAL_POSTS);
+export default function CmsTemplate({
+  initialPosts = INITIAL_POSTS,
+}: {
+  initialPosts?: readonly CmsPost[];
+}) {
+  const [posts, setPosts] = React.useState<Post[]>(() =>
+    initialPosts.map((post) => ({ ...post, dirty: false })),
+  );
+  const [savedPosts, setSavedPosts] = React.useState(posts);
   const [feedback, setFeedback] = React.useState("");
   const [query, setQuery] = React.useState("");
-  const [selectedId, setSelectedId] = React.useState(INITIAL_POSTS[0].id);
+  const [selectedId, setSelectedId] = React.useState(posts[0]?.id ?? "");
   const [statusFilter, setStatusFilter] = React.useState<StatusFilter>("all");
 
-  const nextPostNumber = React.useRef(106);
   const titleInputRef = React.useRef<HTMLInputElement>(null);
   const searchInputRef = React.useRef<HTMLInputElement>(null);
 
@@ -350,7 +354,10 @@ export default function CmsTemplate() {
     setSelectedId(resolveSelectedPostId(matches, selectedId));
   };
 
-  const clearFilters = () => changeFilters("", "all");
+  const clearFilters = () => {
+    changeFilters("", "all");
+    searchInputRef.current?.focus();
+  };
 
   const updateSelectedPost = (changes: PostChanges) => {
     setFeedback("");
@@ -380,6 +387,7 @@ export default function CmsTemplate() {
     setPosts((current) => current.map((post) => (post.id === saved.id ? saved : post)));
     setSavedPosts((current) => [...current.filter((post) => post.id !== saved.id), saved]);
     setFeedback("Saved in this preview. Refreshing the page resets all edits.");
+    titleInputRef.current?.focus();
   };
 
   const discardSelectedPost = () => {
@@ -406,17 +414,19 @@ export default function CmsTemplate() {
   };
 
   const createDraftPost = () => {
+    const ids = new Set(posts.map((post) => post.id));
+    let number = posts.length + 1;
+    while (ids.has(`post-${number}`)) number += 1;
     const post: Post = {
       body: "",
       dirty: true,
-      id: "post-" + nextPostNumber.current,
+      id: `post-${number}`,
       status: "draft",
       summary: "",
       title: "Untitled post",
       updatedLabel: "Now",
     };
 
-    nextPostNumber.current += 1;
     setPosts((current) => [post, ...current]);
     setFeedback("");
     setSelectedId(post.id);
@@ -542,7 +552,10 @@ export default function CmsTemplate() {
                 onUpdate={updateSelectedPost}
               />
             ) : (
-              <EmptyPostEditor onClearFilters={clearFilters} onCreatePost={createDraftPost} />
+              <EmptyPostEditor
+                onClearFilters={posts.length ? clearFilters : undefined}
+                onCreatePost={createDraftPost}
+              />
             )}
           </section>
         </section>

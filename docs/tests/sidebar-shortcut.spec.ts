@@ -94,9 +94,9 @@ test("Sidebar shortcuts preserve editing, cancelled and composing events", async
 test("Sidebar shortcuts toggle the focused provider, including its mobile sheet", async ({
   page,
 }) => {
-  for (const width of [1440, 390]) {
+  await page.goto(origin);
+  for (const width of [1440, 767, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(origin);
     const firstOpen = page.locator('output[aria-label="Current sidebar open"]');
     const secondOpen = page.locator('output[aria-label="Second sidebar open"]');
     const initial = width < 768 ? "false" : "true";

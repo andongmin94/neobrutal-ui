@@ -8,9 +8,35 @@ layout: page
 
 ## Connect your application
 
-The installed CMS page is a local editing example. Its initial posts and saved versions are kept in memory in
-`components/templates/cms-template.tsx`; reload resets them. Replace the sample data and save operation
-with your application's authenticated data source before connecting a real publishing workflow.
+Pass your posts to `CmsTemplate` in `app/cms/page.tsx`. Each post needs a unique, nonempty `id`.
+Use `initialPosts={[]}` for a new workspace, or omit the prop to try the sample posts.
+
+```tsx
+import CmsTemplate, { type CmsPost } from "@/components/templates/cms-template";
+
+const posts: CmsPost[] = [
+  {
+    id: "post-106",
+    title: "Release notes",
+    summary: "What changed this week",
+    body: "The new workspace is ready.",
+    status: "draft",
+    updatedLabel: "Today",
+  },
+];
+
+export default function Page() {
+  return (
+    <main>
+      <CmsTemplate initialPosts={posts} />
+    </main>
+  );
+}
+```
+
+The editor reads `initialPosts` on mount. Use a different React `key` when switching workspaces to
+start a new editing session. Reloading discards local edits. Connect the save operation in
+`components/templates/cms-template.tsx` to your authenticated data source before publishing.
 
 - Save updates the local saved version of the selected post. Discard restores that version.
 - A new post stays unsaved until its first save. Discard removes it if it has never been saved.

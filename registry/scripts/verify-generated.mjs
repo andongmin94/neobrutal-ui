@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -67,10 +67,9 @@ for (const relativePath of generatedPaths) {
   fs.rmSync(path.join(root, relativePath), { recursive: true, force: true });
 }
 console.log("Rebuilding all registry outputs and docs mirrors from clean directories...");
-execFileSync(process.platform === "win32" ? "npm.cmd" : "npm", ["run", "build"], {
+execSync("npm run build", {
   cwd: path.join(root, "registry"),
   stdio: "inherit",
-  shell: process.platform === "win32",
 });
 assert.deepEqual(snapshot(), before, "A clean rebuild changed the generated file set or bytes.");
 console.log(`Verified reproducible output for ${Object.keys(before).length} generated files.`);

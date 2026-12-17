@@ -46,7 +46,7 @@ The recipe has no required props. Adapt the installed source to your own measure
 | Duration unit | Formats all durations as milliseconds or seconds. |
 | View installation data | Each stage's duration and share of the sequential total. |
 
-The total is the sum of sequential stages. Do not use this calculation for overlapping or parallel operations. The fixed axis domain accommodates both samples; update it for other traces. Zero-duration traces need a defined empty state before calculating shares.
+The total is the sum of sequential stages. Use this calculation only for stages that run in sequence. Adjust the fixed axis domain for other traces. If all durations are zero, the chart shows a dash for the longest stage and each share.
 
 ## Accessibility
 

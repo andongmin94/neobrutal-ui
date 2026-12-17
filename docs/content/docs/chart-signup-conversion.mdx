@@ -49,7 +49,7 @@ not a live data connection. Edit the following constants in the installed source
 | `cohort` | Initially selected acquisition cohort. |
 | `config` | The series label and shared theme color. |
 
-Use one consistently defined cohort for all stages. Visit-to-paid conversion uses the first stage as its denominator; step conversion uses the preceding stage. Keep denominators positive in this sample and define an explicit no-data state before connecting an empty dataset.
+Use one cohort for all stages. Visit-to-paid conversion uses the first stage as its denominator. Step conversion uses the preceding stage. A drop from a positive count to zero shows 0.0%. A dash means there was no previous stage or its count was zero.
 
 ## Accessibility
 

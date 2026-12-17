@@ -8,6 +8,7 @@ import {
   ChartContainer,
   ChartLegendContent,
   ChartTooltipContent,
+  formatChartShare,
 } from "../src/components/ui/chart";
 import { charts } from "../src/data/charts";
 
@@ -21,6 +22,29 @@ const recipeNames = [
   "chart-work-allocation",
   "chart-install-diagnostics",
 ];
+
+test("chart shares distinguish zero progress from an undefined ratio", () => {
+  assert.equal(formatChartShare(0, 0), "—");
+  assert.equal(formatChartShare(3, 0), "—");
+  assert.equal(formatChartShare(0, 5), "0.0%");
+  assert.equal(formatChartShare(1, 3), "33.3%");
+  assert.equal(formatChartShare(5, 4), "125.0%");
+});
+
+test("tooltips include zero measurements and omit missing measurements", () => {
+  const payload = [
+    { graphicalItemId: "missing", dataKey: "missing", name: "Missing", value: undefined },
+    { graphicalItemId: "zero", dataKey: "zero", name: "Recorded", value: 0 },
+  ];
+  const html = renderToStaticMarkup(
+    <ChartContainer config={{}}>
+      <ChartTooltipContent active payload={payload} />
+    </ChartContainer>,
+  );
+  assert.doesNotMatch(html, /Missing/);
+  assert.match(html, /Recorded/);
+  assert.match(html, />0<\/span>/);
+});
 
 test("chart containers preserve native IDs and isolate colors for IDs that normalize alike", () => {
   const cases = [

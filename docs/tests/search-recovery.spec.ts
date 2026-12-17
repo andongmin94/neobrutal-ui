@@ -53,10 +53,16 @@ test("failed full-text loading is visible and retry recovers without losing loca
   await input.fill("button");
   await expect(dialog.getByRole("status")).toContainText("Full-text search is unavailable");
   await expect(dialog.getByRole("option").filter({ hasText: "Button" }).first()).toBeVisible();
-  await dialog.getByRole("button", { name: "Retry full-text search", exact: true }).click();
+  await input.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(dialog.getByRole("button", { name: "Retry full-text search" })).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(dialog.getByRole("status")).toHaveCount(0);
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("button");
   expect(requests).toBeGreaterThan(1);
-  await input.fill("no-result-8bd152-한글");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.insertText("no-result-8bd152-한글");
   await expect(dialog.getByText(/No matches for/)).toBeVisible();
   await expect(input).not.toHaveAttribute("aria-activedescendant");
   await page.keyboard.press("Escape");

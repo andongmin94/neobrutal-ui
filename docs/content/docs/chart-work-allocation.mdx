@@ -42,12 +42,12 @@ This source-editable recipe requires no props.
 | --- | --- |
 | `periods` | Four nonnegative hour values per sample planning period. |
 | `workstreams` | The corresponding ordered category names. |
-| `config` | Names and shared-theme colors. |
+| `config` | The hours label. Slice colors follow workstream order using the shared chart tokens. |
 | Allocation period | Switches all values and the denominator together. |
 | Inspect workstream | Changes the readout, not the total population. |
 | View allocation data | Hours and shares for all categories, including the selected one. |
 
-Keep category order aligned with the data arrays. Handle zero totals or empty data before computing shares when integrating live data. Rounded shares may not sum to exactly 100%.
+Keep category order aligned with the data arrays. A period with zero planned hours shows a message in place of the donut and a dash for each share. Rounded shares may not sum to exactly 100%.
 
 ## Accessibility
 

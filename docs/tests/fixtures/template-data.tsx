@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import BlogTemplate from "@/components/templates/blog-template";
+import CmsTemplate from "@/components/templates/cms-template";
+import DashboardTemplate from "@/components/templates/dashboard-template";
 import LinkHubTemplate from "@/components/templates/link-hub-template";
 import type { BlogPost } from "@/lib/blog-posts";
 import type { LinkHubLink, LinkHubProfile } from "@/lib/link-hub-data";
@@ -60,7 +62,31 @@ function TemplateDataFixture() {
     ? { ...profile, name: "Jae Kim", initials: "JK", email: "jae@example.org" }
     : profile;
 
-  if (new URLSearchParams(location.search).has("long")) {
+  const params = new URLSearchParams(location.search);
+  if (params.has("workspace")) {
+    return (
+      <>
+        <CmsTemplate
+          initialPosts={["post-106", "post-3"].map((id) => ({
+            id,
+            title: `Imported ${id}`,
+            summary: "",
+            body: "",
+            status: "published",
+            updatedLabel: "Today",
+          }))}
+        />
+        <DashboardTemplate
+          initialTasks={[
+            { id: "alpha", title: "Ship beta", project: "Athens", owner: "Jae", done: false },
+            { id: "beta", title: "Review", project: "Athens", owner: "Mina", done: true },
+          ]}
+        />
+      </>
+    );
+  }
+
+  if (params.has("long")) {
     const title = "reference_".repeat(24);
     const detail = "https://example.com/" + "long-path-".repeat(24);
     return (
