@@ -35,7 +35,7 @@
     "fumadocs-core": "16.20.6",
     "fumadocs-mdx": "16.1.4",
     "fumadocs-ui": "npm:@fumadocs/base-ui@16.20.6",
-    "fumapress": "2.1.0",
+    "fumapress": "2.2.0",
     "input-otp": "^1.5.0",
     "lucide-react": "^1.93.0",
     "next-themes": "0.4.6",
