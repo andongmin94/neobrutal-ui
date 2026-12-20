@@ -32,7 +32,7 @@
     "cmdk": "^1.1.1",
     "date-fns": "^4.4.0",
     "embla-carousel-react": "^8.6.0",
-    "fumadocs-core": "16.20.6",
+    "fumadocs-core": "17.0.1",
     "fumadocs-mdx": "16.1.4",
     "fumadocs-ui": "npm:@fumadocs/base-ui@16.20.6",
     "fumapress": "2.1.0",
