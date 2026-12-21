@@ -6,24 +6,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const generatedPaths = [
-  "registry/registry.json",
-  "registry/public",
-  "docs/public/r",
-  "docs/.registry-sync-manifest.json",
-  "docs/src/components/ui",
-  "docs/src/components/templates",
-  "docs/src/data/colors.ts",
-  "docs/src/data/theme.ts",
-  "docs/src/data/theme-styles.ts",
-  "docs/src/data/component-descriptions.json",
-  "docs/src/data/installation-dependencies.json",
-  "docs/src/hooks/use-mobile.ts",
-  "docs/src/lib/blog-posts.ts",
-  "docs/src/lib/link-hub-data.ts",
-  "docs/src/lib/utils.ts",
-  "docs/src/styling/theme.css",
-];
+const { generated: generatedPaths } = JSON.parse(
+  fs.readFileSync(path.join(root, ".github/verification.json"), "utf8"),
+);
+const mirror = "docs/dist/public/r";
+for (const relative of generatedPaths) {
+  const absolute = path.resolve(root, relative);
+  assert.ok(
+    absolute.startsWith(path.resolve(root) + path.sep) && /^(docs|registry)\//.test(relative),
+  );
+  execFileSync("git", ["check-ignore", "-q", "--", relative], { cwd: root });
+}
 
 // Only disposable build outputs are removed. Refuse to touch tracked source files.
 const tracked = execFileSync("git", ["ls-files", "--", ...generatedPaths], {
@@ -50,15 +43,18 @@ function snapshot() {
     }
   }
 
-  for (const relativePath of generatedPaths) visit(relativePath);
+  for (const relativePath of [...generatedPaths, mirror]) visit(relativePath);
   assert.ok(Object.keys(hashes).length > 0, "Generated output is empty.");
   const registry = Object.entries(hashes)
     .filter(([name]) => name.startsWith("registry/public/r/"))
     .map(([name, hash]) => [name.slice("registry/public/r/".length), hash]);
-  const docs = Object.entries(hashes)
-    .filter(([name]) => name.startsWith("docs/public/r/"))
-    .map(([name, hash]) => [name.slice("docs/public/r/".length), hash]);
-  assert.deepEqual(docs, registry, "Docs must publish byte-identical registry files.");
+  assert.ok(registry.length > 0, "Empty registry");
+  for (const prefix of [mirror, ...generatedPaths.filter((name) => name === "docs/public/r")]) {
+    const docs = Object.entries(hashes)
+      .filter(([name]) => name.startsWith(prefix + "/"))
+      .map(([name, hash]) => [name.slice(prefix.length + 1), hash]);
+    assert.deepEqual(docs, registry, prefix + " must publish byte-identical registry files.");
+  }
   return hashes;
 }
 
@@ -67,7 +63,7 @@ for (const relativePath of generatedPaths) {
   fs.rmSync(path.join(root, relativePath), { recursive: true, force: true });
 }
 console.log("Rebuilding all registry outputs and docs mirrors from clean directories...");
-execSync("npm run build", {
+execSync("npm run build && npm run sync:docs --if-present", {
   cwd: path.join(root, "registry"),
   stdio: "inherit",
 });

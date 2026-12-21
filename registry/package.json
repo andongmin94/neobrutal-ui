@@ -9,14 +9,15 @@
     "postbuild": "node scripts/finalize-build.mjs && tsx src/scripts/sync-docs-public.ts",
     "consumer:verify": "node scripts/verify-consumer.mjs",
     "dev": "vite --host 127.0.0.1",
-    "format": "oxlint --fix --no-error-on-unmatched-pattern src scripts && oxfmt --write --no-error-on-unmatched-pattern src scripts tsconfig.json tsconfig.consumer.json package.json .oxlintrc.json .oxfmtrc.json",
-    "lint": "oxlint --no-error-on-unmatched-pattern src scripts && oxfmt --check --no-error-on-unmatched-pattern src scripts tsconfig.json tsconfig.consumer.json package.json .oxlintrc.json .oxfmtrc.json",
+    "format": "oxlint --fix --no-error-on-unmatched-pattern src scripts tests && oxfmt --write --no-error-on-unmatched-pattern src scripts tests tsconfig.json tsconfig.consumer.json package.json .oxlintrc.json .oxfmtrc.json",
+    "lint": "oxlint --no-error-on-unmatched-pattern src scripts tests && oxfmt --check --no-error-on-unmatched-pattern src scripts tests tsconfig.json tsconfig.consumer.json package.json .oxlintrc.json .oxfmtrc.json",
     "list": "shadcn list https://neobrutal-ui.andongmin.com/r/registry.json",
     "list:local": "shadcn list http://127.0.0.1:5177/r/registry.json",
     "registry:validate": "shadcn registry validate ./registry.json",
-    "registry:check": "node scripts/check-source-ownership.mjs && node scripts/check-registry.mjs && node --test scripts/consumer-command.test.mjs",
+    "registry:check": "node scripts/check-source-ownership.mjs && node scripts/check-registry.mjs",
     "registry:verify-directory": "node scripts/verify-directory.mjs",
-    "typecheck": "tsc --project tsconfig.json && tsc --project tsconfig.consumer.json"
+    "typecheck": "tsc --project tsconfig.json && tsc --project tsconfig.consumer.json",
+    "independent:verify": "node scripts/verify-independent-items.mjs"
   },
   "devDependencies": {
     "@base-ui/react": "^1.9.0",

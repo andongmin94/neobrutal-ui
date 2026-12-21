@@ -6,8 +6,6 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { run } from "./consumer-command.mjs";
-
 const root = fileURLToPath(new URL("..", import.meta.url));
 const entry = JSON.parse(fs.readFileSync(path.join(root, "directory-entry.json"), "utf8"));
 const ownPackage = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
@@ -17,7 +15,7 @@ const [revision] = execFileSync(
   { encoding: "utf8", timeout: 30_000 },
 ).split(/\s+/);
 assert.match(revision, /^[a-f0-9]{40}$/);
-const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "neobrutal-directory-"));
+const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "registry-directory-"));
 
 try {
   // Keep the upstream validator, schema and TypeScript configuration unchanged.
@@ -62,9 +60,18 @@ try {
       dependencies: { zod: upstream.dependencies.zod, tsx: ownPackage.devDependencies.tsx },
     }),
   );
-  const npm = process.platform === "win32" ? "npm.cmd" : "npm";
-  await run(npm, ["install", "--ignore-scripts", "--no-audit", "--no-fund"], temporary);
-  await run(npm, ["run", "validate:registries"], temporary);
+  const npm = process.env.npm_execpath;
+  assert.ok(npm, "Run through npm run registry:verify-directory");
+  for (const args of [
+    ["install", "--ignore-scripts", "--no-audit", "--no-fund"],
+    ["run", "validate:registries"],
+  ]) {
+    execFileSync(process.execPath, [npm, ...args], {
+      cwd: temporary,
+      stdio: "inherit",
+      timeout: 300_000,
+    });
+  }
   console.log(
     `Official directory validator passed: ${entry.name}; upstream ${revision}; ${directory.length} entries.`,
   );
@@ -74,7 +81,7 @@ try {
 
 async function download(url) {
   const response = await fetch(url, {
-    headers: { "User-Agent": "neobrutal-ui-directory-verification" },
+    headers: { "User-Agent": "ui-registry-directory-verification" },
     signal: AbortSignal.timeout(30_000),
   });
   if (!response.ok) throw new Error(`Could not read ${url}: HTTP ${response.status}`);

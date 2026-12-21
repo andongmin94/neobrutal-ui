@@ -7,13 +7,10 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import { run } from "./consumer-command.mjs";
-import { writeServerComponentPages } from "./verify-server-components.mjs";
+import { product } from "./consumer-product.mjs";
+import { consumerVersions } from "./consumer-versions.mjs";
 
 const root = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
-const consumerVersions = {
-  ...readJson(path.join(root, "../docs/package.json")).devDependencies,
-  ...readJson(path.join(root, "package.json")).devDependencies,
-};
 const outputDirectory = path.join(root, "public", "r");
 const catalog = readJson(path.join(outputDirectory, "registry.json"));
 const { values: options, positionals: requestedTargets } = parseArgs({
@@ -43,7 +40,7 @@ for (const target of targets) {
   if (!supportedTargets.has(target)) throw new Error(`Unknown consumer target: ${target}`);
 }
 
-const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "neobrutal-registry-consumer-"));
+const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "registry-consumer-"));
 let registryOrigin = options["registry-url"]?.replace(/\/$/, "") ?? "";
 const server = http.createServer(serveRegistryFile);
 
@@ -81,7 +78,10 @@ async function verifyTarget(target, fixtureDirectory, scenario) {
   else createViteFixture(fixtureDirectory);
 
   const configPath = path.join(fixtureDirectory, "components.json");
-  if (scenario === "existing") {
+  const settings = readJson(configPath);
+  settings.registries[`@${catalog.name}`] = `${registryOrigin}/{name}.json`;
+  writeJson(configPath, settings);
+  if (scenario === "existing" || (scenario === "standard" && product.customAliases)) {
     const config = readJson(configPath);
     config.aliases = {
       components: "@/design-system",
@@ -130,7 +130,7 @@ async function verifyTarget(target, fixtureDirectory, scenario) {
         "shadcn",
         "registry",
         "add",
-        `@neobrutal-ui=${registryOrigin}/{name}.json`,
+        `@${catalog.name}=${registryOrigin}/{name}.json`,
         "--cwd",
         fixtureDirectory,
       ],
@@ -139,9 +139,10 @@ async function verifyTarget(target, fixtureDirectory, scenario) {
   }
 
   const initialConfig = readJson(configPath);
+  assert.equal(initialConfig.registries[`@${catalog.name}`], `${registryOrigin}/{name}.json`);
   const buttonPath = path.join(
     fixtureDirectory,
-    initialConfig.aliases.ui.replace(/^@\//, "src/"),
+    product.ui(initialConfig.aliases).replace(/^@\//, "src/"),
     "button.tsx",
   );
   const initCreatedButton = scenario === "readme" && fs.existsSync(buttonPath);
@@ -154,7 +155,7 @@ async function verifyTarget(target, fixtureDirectory, scenario) {
   }
 
   const baseItem = catalog.items.find((item) => item.type === "registry:base");
-  if (!baseItem) throw new Error("The registry has no registry:base item");
+
   const add = async (...names) => {
     const args = [
       "add",
@@ -162,7 +163,9 @@ async function verifyTarget(target, fixtureDirectory, scenario) {
       ...(scenario === "standard" ? ["--overwrite"] : []),
       "--cwd",
       fixtureDirectory,
-      ...names.map((name) => (scenario === "readme" ? `@neobrutal-ui/${name}` : itemUrl(name))),
+      ...names.map((name) =>
+        scenario === "readme" || product.customAliases ? `@${catalog.name}/${name}` : itemUrl(name),
+      ),
     ];
     if (scenario === "readme") {
       await run(
@@ -171,14 +174,16 @@ async function verifyTarget(target, fixtureDirectory, scenario) {
         fixtureDirectory,
         {},
         // Only accept the default Button created by init in this fresh fixture.
-        initCreatedButton && names.includes("button")
-          ? { file: "button.tsx", answer: "y" }
-          : undefined,
+        names.includes(baseItem?.name) && product.initUtils
+          ? { file: "utils.ts", answer: "y" }
+          : initCreatedButton && names.includes("button")
+            ? { file: "button.tsx", answer: "y" }
+            : undefined,
       );
     } else {
       await run(
-        shadcnExecutable(),
-        args,
+        process.execPath,
+        [fileURLToPath(import.meta.resolve("shadcn")), ...args],
         root,
         {},
         scenario === "existing" && names.includes("data-table")
@@ -187,18 +192,29 @@ async function verifyTarget(target, fixtureDirectory, scenario) {
       );
     }
   };
-  await add(baseItem.name);
-
-  if (scenario !== "readme") await add("theme-red");
+  if (baseItem) {
+    await add(baseItem.name);
+    assert.ok(
+      fs.readFileSync(cssPath, "utf8").includes(product.baseToken),
+      "Expected base theme tokens",
+    );
+    if (scenario !== "readme") await add(product.theme);
+  }
   let customizedButton;
   if (scenario === "existing") {
-    fs.appendFileSync(cssPath, "\n:root, .dark { --radius: 13px; }\n");
+    fs.appendFileSync(cssPath, "\n" + product.customCss + "\n");
     assert.deepEqual(
       readJson(configPath).aliases,
       initialConfig.aliases,
       "base installation reset custom aliases",
     );
+    const cssBeforeButton = fs.readFileSync(cssPath, "utf8");
     await add("button");
+    assert.equal(
+      fs.readFileSync(cssPath, "utf8"),
+      cssBeforeButton,
+      "Button changed the selected theme",
+    );
     fs.appendFileSync(
       buttonPath,
       "\n// Application-owned customization; later installs must retain this file.\n",
@@ -208,29 +224,42 @@ async function verifyTarget(target, fixtureDirectory, scenario) {
   const cssBeforeItems = fs.readFileSync(cssPath, "utf8");
 
   const installableItems = catalog.items.filter((item) => {
-    if (item.name === baseItem.name || item.type === "registry:style") return false;
+    if (item.name === baseItem?.name || item.type === "registry:style") return false;
     if (scenario === "readme") return item.name === "button";
-    if (scenario === "existing") {
-      return (
-        ["button", "data-table", "navigation-menu", "dialog", "sheet", "popover"].includes(
-          item.name,
-        ) ||
-        (target === "next" && ["input-group", "calendar", "badge"].includes(item.name)) ||
-        (item.name.startsWith("chart-") && item.categories?.includes("recipe")) ||
-        (target === "next" && item.categories?.includes("template"))
-      );
-    }
-    if (options.item && item.name !== options.item) return false;
-    if (target === "next") return true;
+    if (options.item) return item.name === options.item;
+    if (target === "vite" && isPage(item)) return false;
+    if (scenario !== "existing") return true;
     return (
-      item.type === "registry:ui" ||
-      item.type === "registry:component" ||
-      item.name === "data-table"
+      [
+        "button",
+        "input",
+        "data-table",
+        "navigation-menu",
+        "dialog",
+        "sheet",
+        "popover",
+        "pagination",
+        "checkbox",
+        "select",
+        "tabs",
+        "combobox",
+        "dropdown-menu",
+        "carousel",
+        "slider",
+      ].includes(item.name) ||
+      (target === "next" && ["input-group", "calendar", "badge"].includes(item.name)) ||
+      /^chart-|^template-|-template$/.test(item.name)
     );
   });
   if (installableItems.length === 0) throw new Error(`No selected items support ${target}`);
   await add(...installableItems.map((item) => item.name));
 
+  if (!baseItem)
+    assert.equal(
+      fs.readFileSync(cssPath, "utf8"),
+      cssBeforeItems,
+      "Standalone components must preserve host CSS",
+    );
   if (scenario === "existing") {
     assert.equal(
       fs.readFileSync(cssPath, "utf8"),
@@ -266,7 +295,7 @@ async function verifyTarget(target, fixtureDirectory, scenario) {
   }
 
   if (scenario === "standard") {
-    if (target === "vite") createViteBundleEntry(fixtureDirectory);
+    if (target === "vite") createViteBundleEntry(fixtureDirectory, initialConfig.aliases);
   } else {
     writeBrowserEntry(
       target,
@@ -277,7 +306,7 @@ async function verifyTarget(target, fixtureDirectory, scenario) {
     );
   }
   if (target === "next") {
-    writeServerComponentPages(fixtureDirectory, readJson(configPath).aliases, installableItems);
+    product.serverPages?.(fixtureDirectory, readJson(configPath).aliases, installableItems);
   }
   console.log(`Building the fresh ${target}/${scenario} consumer...`);
   await run(npmExecutable(), ["run", "build"], fixtureDirectory, { NEXT_TELEMETRY_DISABLED: "1" });
@@ -288,51 +317,44 @@ async function verifyTarget(target, fixtureDirectory, scenario) {
   console.log(`Fresh ${target}/${scenario} consumer passed: ${options.item ?? "selected items"}.`);
 }
 
+function isPage(item) {
+  return item.files?.some((file) => file.type === "registry:page");
+}
 function writeBrowserEntry(target, directory, aliases, scenario, items) {
-  if (scenario === "existing") {
-    const fixture = fs.readFileSync(
-      path.join(root, "scripts/fixtures/interaction-preview.tsx"),
-      "utf8",
-    );
-    writeFile(
-      path.join(directory, "src/interaction-preview.tsx"),
-      fixture.replaceAll("@/components/ui", aliases.ui),
-    );
-  }
-  const charts =
-    scenario === "existing" ? items.filter((item) => item.name.startsWith("chart-")) : [];
+  const entry = target === "next" ? ["app", "page.tsx"] : ["App.tsx"];
+  const existing = scenario === "existing";
+  const sample = product.fixture({ directory, aliases, existing, items, writeFile, root });
+  const ui = product.ui(aliases);
   const source = [
     '"use client";',
-    `import { Button } from "${aliases.ui}/button";`,
-    ...(scenario === "existing"
+    'import { Button } from "' + ui + '/button";',
+    ...(existing
       ? [
-          `import DataTable from "${aliases.ui}/data-table";`,
-          'import InteractionPreview from "@/interaction-preview";',
+          'import { Dialog,DialogTrigger,DialogContent,DialogDescription,DialogTitle } from "' +
+            ui +
+            '/dialog";',
         ]
       : []),
-    ...charts.map((item, index) => `import Chart${index} from "${aliases.ui}/${item.name}";`),
-    "export default function Page() {",
-    '  return <main className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-8 p-6">',
-    '    <h1 className="text-2xl font-heading">Installed consumer</h1>',
-    "    <Button>Click me</Button>",
-    '    <p className="consumer-sentinel">Existing application styles</p>',
-    ...(scenario === "existing" ? ["    <InteractionPreview />"] : []),
-    ...charts.map(
-      (item, index) => `    <section aria-label="${item.name}"><Chart${index} /></section>`,
-    ),
-    ...(scenario === "existing"
-      ? ['    <section aria-label="Records"><DataTable /></section>']
+    sample.imports,
+    'export default function Page(){return <main className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-8 p-6">',
+    '<h1 className="text-2xl font-heading">Installed consumer</h1>',
+    sample.start ?? "",
+    "<Button>Click me</Button>",
+    '<p className="consumer-sentinel">Existing application styles</p>',
+    ...(existing
+      ? [
+          "<Dialog><DialogTrigger render={<Button/>}>Review settings</DialogTrigger><DialogContent><DialogTitle>Settings</DialogTitle><DialogDescription>Check the installed controls.</DialogDescription><Button>Save</Button></DialogContent></Dialog>",
+          sample.content,
+        ]
       : []),
-    "  </main>;",
-    "}",
+    sample.end ?? "",
+    "</main>;}",
   ].join("\n");
-  const entry = target === "next" ? ["app", "page.tsx"] : ["App.tsx"];
-  writeFile(path.join(directory, "src", ...entry), `${source}\n`);
+  writeFile(path.join(directory, "src", ...entry), source + "\n");
 }
-
 function createNextFixture(directory) {
   writeJson(path.join(directory, "package.json"), {
-    name: "neobrutal-registry-next-consumer",
+    name: "registry-next-consumer",
     private: true,
     scripts: { build: "next build" },
     dependencies: {
@@ -396,7 +418,7 @@ function createNextFixture(directory) {
 
 function createViteFixture(directory) {
   writeJson(path.join(directory, "package.json"), {
-    name: "neobrutal-registry-vite-consumer",
+    name: "registry-vite-consumer",
     private: true,
     type: "module",
     scripts: { build: "tsc --noEmit && vite build" },
@@ -408,7 +430,7 @@ function createViteFixture(directory) {
       "@tailwindcss/vite": consumerVersions["@tailwindcss/vite"],
       "@types/react": consumerVersions["@types/react"],
       "@types/react-dom": consumerVersions["@types/react-dom"],
-      "@vitejs/plugin-react": "^6.3.1",
+      "@vitejs/plugin-react": consumerVersions["@vitejs/plugin-react"],
       tailwindcss: consumerVersions.tailwindcss,
       typescript: consumerVersions.typescript,
       vite: consumerVersions.vite,
@@ -456,10 +478,10 @@ function createViteFixture(directory) {
   );
 }
 
-function createViteBundleEntry(directory) {
-  const componentFiles = collectFiles(path.join(directory, "src", "components")).filter((file) =>
-    /\.[cm]?[jt]sx?$/.test(file),
-  );
+function createViteBundleEntry(directory, aliases) {
+  const componentFiles = [aliases.components, aliases.lib, aliases.hooks]
+    .flatMap((alias) => collectFiles(path.join(directory, alias.replace(/^@\//, "src/"))))
+    .filter((file) => /\.[cm]?[jt]sx?$/.test(file) && !file.endsWith(".d.ts"));
   if (componentFiles.length === 0)
     throw new Error("The Vite consumer did not install any component modules");
   const imports = componentFiles
@@ -490,7 +512,7 @@ function collectFiles(directory) {
 function componentsConfig(rsc) {
   return {
     $schema: "https://ui.shadcn.com/schema.json",
-    style: "new-york",
+    style: product.style,
     rsc,
     tsx: true,
     tailwind: {
@@ -546,8 +568,4 @@ function writeFile(filePath, content) {
 }
 function npmExecutable() {
   return process.platform === "win32" ? "npm.cmd" : "npm";
-}
-function shadcnExecutable() {
-  const executable = process.platform === "win32" ? "shadcn.cmd" : "shadcn";
-  return path.join(root, "node_modules", ".bin", executable);
 }

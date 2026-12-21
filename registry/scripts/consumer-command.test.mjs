@@ -76,7 +76,7 @@ test("accepting the init button does not grant permission for another overwrite 
 });
 
 test("a failed command stops its actual descendants on every platform", async (t) => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "neobrutal-command-tree-"));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "registry-command-tree-"));
   const pidPath = path.join(directory, "child.pid");
   t.after(async () => {
     if (fs.existsSync(pidPath)) {
@@ -109,7 +109,7 @@ test(
   "POSIX nonzero exits stop the exited leader's remaining command group",
   { skip: process.platform === "win32", timeout: 10000 },
   async (t) => {
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "neobrutal-failed-command-"));
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "registry-failed-command-"));
     const pidPath = path.join(directory, "processes.json");
     let exited = false;
     t.after(async () => {
@@ -147,7 +147,7 @@ test(
   "POSIX successful exits stop descendants without inherited pipes and remain successful",
   { skip: process.platform === "win32", timeout: 10000 },
   async (t) => {
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "neobrutal-successful-command-"));
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "registry-successful-command-"));
     const pidPath = path.join(directory, "processes.json");
     let exited = false;
     t.after(async () => {
@@ -190,7 +190,7 @@ test(
   "POSIX termination closes descendant-held pipes after the group leader exits",
   { skip: process.platform === "win32", timeout: 10000 },
   async (t) => {
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "neobrutal-exited-command-"));
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "registry-exited-command-"));
     const pidPath = path.join(directory, "child.pid");
     const consumer = spawnConsumerProcess(
       process.execPath,
@@ -237,7 +237,7 @@ test(
   "POSIX consumer termination closes its nested command group before cleanup",
   { skip: process.platform === "win32", timeout: 10000 },
   async (t) => {
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "neobrutal-nested-command-"));
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "registry-nested-command-"));
     const pidPath = path.join(directory, "processes.json");
     const cleanupPath = path.join(directory, "cleanup.txt");
     const commandModule = new URL("./consumer-command.mjs", import.meta.url).href;
@@ -306,7 +306,7 @@ for (const signal of ["SIGTERM", "SIGINT"]) {
     `POSIX independent runner forwards ${signal}, drains workers and leaves queued items stopped`,
     { skip: process.platform === "win32", timeout: 10000 },
     async (t) => {
-      const directory = fs.mkdtempSync(path.join(os.tmpdir(), "neobrutal-runner-cancel-"));
+      const directory = fs.mkdtempSync(path.join(os.tmpdir(), "registry-runner-cancel-"));
       const registryRoot = path.join(directory, "registry");
       const scripts = path.join(registryRoot, "scripts");
       fs.mkdirSync(scripts, { recursive: true });

@@ -38,7 +38,9 @@ process.on("SIGINT", onSigint);
 // Shards partition the catalog; each command still uses fresh projects and node_modules.
 async function worker() {
   for (let item; (item = queue.shift());) {
-    const targets = item.categories?.includes("template") ? ["next"] : ["next", "vite"];
+    const targets = item.files.some((file) => file.type === "registry:page")
+      ? ["next"]
+      : ["next", "vite"];
     const log = fs.openSync(path.join(output, `${item.name}.log`), "w");
     let passed = false;
     try {
