@@ -20,30 +20,33 @@ jobs:
     timeout-minutes: 15
     env:
       EXPECTED_COMMIT: ${{ github.sha }}
-      DOCS_TEST_URL: https://neobrutal-ui.andongmin.com
+      DOCS_TEST_URL: https://${{ github.event.repository.name }}.andongmin.com
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
-          cache-dependency-path: |
-            registry/package-lock.json
-            docs/package-lock.json
+          cache-dependency-path: "**/package-lock.json"
       - name: Prepare registry metadata and smoke tests
         run: |
-          npm ci --prefix registry
+          if test -f package-lock.json; then
+            npm ci
+          else
+            npm ci --prefix registry
+            npm ci --prefix docs
+          fi
           npm run build --prefix registry
-          npm ci --prefix docs
       - name: Wait for this commit to reach production
         working-directory: docs
         run: npm run verify:deployment
       - name: Check deployed pages and registry endpoints
         id: smoke
+        shell: bash
         working-directory: docs
         run: |
           npx playwright install --with-deps chromium
-          npm run test:smoke
+          npm run test:smoke 2>&1 | tee production-smoke.log
       - name: Save production smoke evidence
         if: ${{ !cancelled() && steps.smoke.outcome != 'skipped' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -51,4 +54,7 @@ jobs:
           name: production-smoke
           retention-days: 7
           if-no-files-found: error
-          path: docs/playwright-report-smoke
+          path: |
+            docs/production-smoke.log
+            docs/playwright-report-smoke
+            docs/test-results
