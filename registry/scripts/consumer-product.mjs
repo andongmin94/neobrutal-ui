@@ -1,6 +1,5 @@
 import fs from "node:fs";
 import path from "node:path";
-import assert from "node:assert/strict";
 import { verifyInstalledInteractions } from "./verify-installed-interactions.mjs";
 import {
   verifyServerBadge,
