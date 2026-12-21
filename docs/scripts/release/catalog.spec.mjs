@@ -28,7 +28,8 @@ async function open(page, item) {
   expect(response.status(), item.route).toBe(200);
   const main = page.locator("main").first();
   await expect(main).toBeVisible();
-  const preview =
+  const documents = [page.locator("html")];
+  let preview =
     item.kind === "component"
       ? page.locator(site.demo).first()
       : item.kind === "chart"
@@ -46,22 +47,26 @@ async function open(page, item) {
       await expect(preview.locator(mobile).first()).toBeVisible();
     await expect(preview.locator(".demo-message,.react-host__error")).toHaveCount(0);
   }
-  if (item.kind === "template" && site.templateReady.startsWith("iframe")) {
-    await expect(preview.contentFrame().locator("h1").first()).toBeVisible();
+  if (item.kind === "template" && site.frameRoot) {
+    const frame = preview.contentFrame();
+    await expect(frame.locator(site.frameReady)).toBeAttached();
+    documents.push(frame.locator("html"));
+    preview = frame.locator(site.frameRoot);
+    await expect(preview.locator("h1").first()).toBeVisible();
   }
-  await page.evaluate(() => document.fonts.ready);
+  if (item.kind === "template") {
+    await expect(preview.locator("button,a[href],input,textarea,select").first()).toBeAttached();
+  }
+  for (const doc of documents) await doc.evaluate((el) => el.ownerDocument.fonts.ready);
   expect(errors, item.route).toEqual([]);
-  return { preview, errors };
+  return { preview, errors, documents };
 }
 
-async function fits(page) {
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      ),
-    )
-    .toBeLessThanOrEqual(1);
+async function fits(documents) {
+  for (const doc of documents)
+    await expect
+      .poll(() => doc.evaluate((el) => el.scrollWidth - el.clientWidth))
+      .toBeLessThanOrEqual(1);
 }
 for (const item of pages) {
   test.describe(item.name, () => {
@@ -102,7 +107,7 @@ for (const item of pages) {
       expect(module.headers()["content-type"]).toMatch(/javascript/);
     });
     test("renders a live preview with the documented install target", async ({ page }) => {
-      const { preview, errors } = await open(page, item);
+      const { preview, errors, documents } = await open(page, item);
       await expect(preview).toBeVisible();
       await expect(
         page
@@ -114,19 +119,22 @@ for (const item of pages) {
         "href",
         index.homepage + item.route,
       );
-      await fits(page);
+      await fits(documents);
       expect(errors).toEqual([]);
     });
     test("text spacing and reduced motion keep content reachable", async ({ page }) => {
       await page.emulateMedia({ reducedMotion: "reduce" });
-      const { preview, errors } = await open(page, item);
-      await page.addStyleTag({
-        content:
-          "* {line-height:1.5 !important;letter-spacing:.12em !important;word-spacing:.16em !important} p{margin-bottom:2em !important}",
-      });
+      const { preview, errors, documents } = await open(page, item);
+      for (const doc of documents)
+        await doc.evaluate((el) => {
+          const style = el.ownerDocument.createElement("style");
+          style.textContent =
+            "* {line-height:1.5 !important;letter-spacing:.12em !important;word-spacing:.16em !important} p{margin-bottom:2em !important}";
+          el.ownerDocument.head.append(style);
+        });
       await preview.scrollIntoViewIfNeeded();
       await expect(preview).toBeInViewport();
-      await fits(page);
+      await fits(documents);
       expect(errors).toEqual([]);
     });
     test("interactive controls have names and keyboard focus can enter the preview", async ({
@@ -140,20 +148,39 @@ for (const item of pages) {
           ":is(button,a[href],input:not([type=hidden]),select,textarea,[role=button],[role=checkbox],[role=switch],[role=combobox],[role=slider],[role=tab]):not(:is([aria-hidden=true],[inert]),:is([aria-hidden=true],[inert]) *)",
         )
         .filter({ visible: true });
+      // Use Playwright's accessible names in one query for tables with many repeated actions.
+      // Controls without a standard role (e.g. password inputs) still get individual checks.
+      const visible = await controls.all();
+      const roles = [
+        "button",
+        "textbox",
+        "searchbox",
+        "checkbox",
+        "combobox",
+        "link",
+        "radio",
+        "slider",
+        "switch",
+        "tab",
+        "spinbutton",
+        "menuitem",
+      ];
+      const named = roles
+        .map((role) => preview.getByRole(role, { name: /\S/ }))
+        .reduce((a, b) => a.or(b));
+      if (item.kind !== "template" || (await controls.and(named).count()) !== visible.length)
+        await Promise.all(visible.map((control) => expect(control).toHaveAccessibleName(/\S/)));
       let focused = false;
-      for (const control of await controls.all()) {
-        await expect(control).toHaveAccessibleName(/\S/);
-        if (
-          !focused &&
-          (await control.isEnabled()) &&
-          (await control.evaluate((el) => el.tabIndex >= 0))
-        ) {
-          await control.focus();
-          await expect(control).toBeFocused();
-          focused = true;
-        }
+      for (const control of visible) {
+        if (!(await control.isEnabled()) || !(await control.evaluate((el) => el.tabIndex >= 0)))
+          continue;
+        await control.focus();
+        await expect(control).toBeFocused();
+        focused = true;
+        break;
       }
       if (
+        item.kind === "template" ||
         ["input", "dialog", "button", "select", "checkbox", "carousel", "sidebar"].includes(
           item.name,
         )
