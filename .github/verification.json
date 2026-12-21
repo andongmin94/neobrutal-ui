@@ -7,7 +7,7 @@
   "aliases": {
     "link-hub-template": "links"
   },
-  "demo": ".component-preview--primary",
+  "demo": ".component-preview--primary .component-preview__canvas",
   "ready": ".component-preview--primary .react-host__mount > *",
   "generated": [
     "registry/registry.json",
@@ -28,6 +28,6 @@
     "docs/src/styling/theme.css"
   ],
   "dialog": "Edit profile",
-  "chartPreview": ".component-preview--primary",
-  "templateReady": "[data-template-preview], main h1"
+  "chartPreview": ".component-preview--primary .component-preview__canvas",
+  "templateReady": "[data-template-preview]"
 }
