@@ -34,7 +34,7 @@ Report the verified document, Usage, preview, source-default and native-default 
 
 ## Running checks
 
-Use the commands in `.github/workflows/ci.yml` as the canonical release sequence. During development, format changed sources and run the relevant test files first. Batch related fixes before the full release run. Do not repeatedly cancel the full matrix for cosmetic follow-up commits.
+Use the release sequence in `.github/workflows/ci.yml` and the stage commands in `.github/verify.sh`. During development, format changed sources and run the relevant test files first. Batch related fixes before the full release run. Do not repeatedly cancel the full matrix for cosmetic follow-up commits.
 
 The docs use mount effects at hydration boundaries and effects that synchronize external route, theme, heading and asynchronous source state. Only those files and the isolated primitive fixture have an explicit exception to the React Compiler `set-state-in-effect` recommendation in `docs/.oxlintrc.json`. The rule remains enabled elsewhere, render purity remains checked, and lint still denies warnings. Calendar dates are initialized lazily instead of being recomputed during render.
 
