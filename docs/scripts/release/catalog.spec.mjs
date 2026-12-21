@@ -41,6 +41,9 @@ async function open(page, item) {
   await preview.scrollIntoViewIfNeeded({ timeout: 10000 });
   if (item.kind === "component") {
     await expect(page.locator(site.ready).first()).toBeAttached();
+    const mobile = site.mobileReady?.[item.name];
+    if (mobile && page.viewportSize().width < 768)
+      await expect(preview.locator(mobile).first()).toBeVisible();
     await expect(preview.locator(".demo-message,.react-host__error")).toHaveCount(0);
   }
   if (item.kind === "template" && site.templateReady.startsWith("iframe")) {
@@ -130,16 +133,15 @@ for (const item of pages) {
       page,
     }) => {
       const { preview, errors } = await open(page, item);
-      const controls = preview.locator(
-        "button,a[href],input:not([type=hidden]),select,textarea,[role=button],[role=checkbox],[role=switch],[role=combobox],[role=slider],[role=tab]",
-      );
+      // Material effects may insert an inert visual copy on focus. Exclude those
+      // copies in the live locator so they cannot shift a control's index.
+      const controls = preview
+        .locator(
+          ":is(button,a[href],input:not([type=hidden]),select,textarea,[role=button],[role=checkbox],[role=switch],[role=combobox],[role=slider],[role=tab]):not(:is([aria-hidden=true],[inert]),:is([aria-hidden=true],[inert]) *)",
+        )
+        .filter({ visible: true });
       let focused = false;
       for (const control of await controls.all()) {
-        if (
-          !(await control.isVisible()) ||
-          (await control.evaluate((el) => !!el.closest("[aria-hidden=true],[inert]")))
-        )
-          continue;
         await expect(control).toHaveAccessibleName(/\S/);
         if (
           !focused &&
@@ -151,7 +153,11 @@ for (const item of pages) {
           focused = true;
         }
       }
-      if (["input", "dialog", "button", "select", "checkbox"].includes(item.name))
+      if (
+        ["input", "dialog", "button", "select", "checkbox", "carousel", "sidebar"].includes(
+          item.name,
+        )
+      )
         expect(focused).toBe(true);
       expect(errors).toEqual([]);
     });
