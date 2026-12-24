@@ -265,16 +265,28 @@ test("select commits a new value and closes its popup", async ({ page }) => {
     await trigger.selectOption(next);
     await expect(trigger).toHaveValue(next);
     expect(next).not.toBe(current);
+    await trigger.selectOption(current);
+    await expect(trigger).toHaveValue(current);
   } else {
-    const before = await trigger.innerText();
-    await trigger.press("ArrowDown");
+    const before = (await trigger.innerText()).trim();
     const popup = page.getByRole("listbox").first();
-    await expect(popup).toBeVisible();
-    await page.keyboard.press("End");
-    await page.keyboard.press("Enter");
-    await expect(popup).toBeHidden();
-    await expect(trigger).not.toHaveText(before);
-    await expect(trigger).toBeFocused();
+    for (const key of ["Escape", "Enter"]) {
+      await trigger.press("ArrowDown");
+      await expect(popup).toBeVisible();
+      await expect
+        .poll(() => popup.evaluate((el) => el.contains(document.activeElement)))
+        .toBe(true);
+      const last = popup.getByRole("option").last();
+      const wanted = (await last.innerText()).trim();
+      expect(wanted).not.toBe(before);
+      await page.keyboard.press("End");
+      await expect(last).toBeFocused();
+      await page.keyboard.press(key);
+      await expect(popup).toBeHidden();
+      await expect(trigger).toBeFocused();
+      // innerText omits the decorative caret. textContent would also match an unchanged value.
+      await expect(trigger).toHaveText(key === "Escape" ? before : wanted, { useInnerText: true });
+    }
   }
 });
 test("checkbox toggles twice via the keyboard", async ({ page }) => {
@@ -369,3 +381,110 @@ test("switch toggles via keyboard and pointer", async ({ page }) => {
   await expect(control).toBeChecked({ checked: before });
   expect(errors).toEqual([]);
 });
+
+for (const name of ["accordion", "collapsible"]) {
+  test(name + " expands and collapses via Enter and Space", async ({ page }) => {
+    const { preview } = await open(page, components.get(name));
+    const trigger = preview.getByRole("button").first();
+    await expect(trigger).toHaveAttribute("aria-expanded", /^(true|false)$/);
+    const start = (await trigger.getAttribute("aria-expanded")) === "true";
+    for (const [key, expanded] of [
+      ["Enter", !start],
+      ["Space", start],
+    ]) {
+      await trigger.press(key);
+      await expect(trigger).toHaveAttribute("aria-expanded", String(expanded));
+      if (expanded) {
+        const id = await trigger.getAttribute("aria-controls");
+        expect(id).toBeTruthy();
+        await expect(page.locator('[id="' + id + '"]')).toBeVisible();
+      }
+    }
+  });
+}
+
+test("radio group moves a single selection in both directions", async ({ page }) => {
+  const { preview } = await open(page, components.get("radio-group"));
+  const group = preview.getByRole("radiogroup").first();
+  const selected = group.getByRole("radio", { checked: true });
+  await expect(selected).toHaveCount(1);
+  const original = await selected.elementHandle();
+  for (const [key, state] of [
+    ["ArrowRight", "false"],
+    ["ArrowLeft", "true"],
+  ]) {
+    await selected.press(key);
+    await expect
+      .poll(() => original.evaluate((el) => el.getAttribute("aria-checked") ?? String(el.checked)))
+      .toBe(state);
+    await expect(selected).toHaveCount(1);
+  }
+});
+
+test("slider increments and restores its value by keyboard", async ({ page }) => {
+  const { preview } = await open(page, components.get("slider"));
+  const thumb = preview.getByRole("slider").first();
+  const value = () => thumb.evaluate((el) => Number(el.getAttribute("aria-valuenow") ?? el.value));
+  const start = await value();
+  await thumb.press("ArrowRight");
+  await expect.poll(value).toBeGreaterThan(start);
+  await thumb.press("ArrowLeft");
+  await expect.poll(value).toBe(start);
+});
+
+test("dropdown action commits a visible result", async ({ page }) => {
+  const copy = site.menuAction === "Copy install command";
+  if (copy)
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          async writeText(value) {
+            window.commandCopied = value;
+          },
+        },
+      }),
+    );
+  const { preview } = await open(page, components.get("dropdown-menu"));
+  const trigger = preview.getByRole("button").first();
+  const status = preview.getByRole("status").first();
+  const before = await status.innerText();
+  await trigger.press("Enter");
+  const menu = page.getByRole("menu").first();
+  const action = menu.getByRole("menuitem", { name: site.menuAction, exact: true });
+  await action.press("Enter");
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(status).not.toHaveText(before, { useInnerText: true });
+  if (copy) {
+    expect(await page.evaluate(() => window.commandCopied)).toBe(
+      "npx shadcn@latest add " + index.homepage + "/r/dropdown-menu.json",
+    );
+    await expect(status).toContainText(/copied/i);
+  } else {
+    await expect(status).toContainText(/duplicate|copy/i);
+  }
+});
+
+for (const [name, count, values] of [
+  ["chart-service-latency", 7, [80, 210]],
+  ["chart-release-activity", 6, [148, 62]],
+  ["chart-delivery-capacity", 4, [32, 28, -4]],
+  ["chart-build-duration", 6, [210, 108, 102]],
+  ["chart-install-diagnostics", 4, [120]],
+]) {
+  test(name + " exposes exact data beside a rendered chart", async ({ page }) => {
+    const { preview } = await open(
+      page,
+      entries.find((e) => e.name === name),
+    );
+    await expect(preview.locator("svg.recharts-surface").first()).toBeVisible();
+    const table = preview.getByRole("table").first();
+    if (!(await table.isVisible())) await preview.locator("details > summary").first().click();
+    await expect(table).toBeVisible();
+    const rows = table.locator("tbody tr");
+    await expect(rows).toHaveCount(count);
+    const cells = await rows.first().locator("th,td").allInnerTexts();
+    const numbers = cells.map((value) => Number.parseFloat(value.trim()));
+    for (const value of values) expect(numbers).toContain(value);
+  });
+}

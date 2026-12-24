@@ -60,6 +60,8 @@ for (const failure of ["download", "render"] as const) {
 
     await page.goto("/docs/button");
     const preview = page.locator('.component-preview--primary [data-react-host="component"]');
+    // Wait for Waku's automatic retry before clicking the manual fallback.
+    if (failure === "download") await expect.poll(() => requests).toBeGreaterThanOrEqual(2);
     const alert = preview.getByRole("alert");
     await expect(alert).toContainText("Preview could not be loaded.");
     const tabs = page.getByRole("tablist", { name: "button primary preview", exact: true });

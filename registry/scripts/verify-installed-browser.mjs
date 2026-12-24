@@ -193,7 +193,7 @@ async function assertPage(page, expect, AxeBuilder, errors, width) {
       .evaluateAll((links) => links.every((link) => new URL(link.href).origin === location.origin)),
   ).toBe(true);
   const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
     .analyze();
   expect(results.violations).toEqual([]);
 }

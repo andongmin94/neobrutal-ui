@@ -5,6 +5,22 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import * as D from "@/components/ui/dropdown-menu";
 import * as C from "@/components/ui/context-menu";
 import * as M from "@/components/ui/menubar";
+import {
+  Dialog,
+  DialogTrigger,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+  DialogClose,
+} from "@/components/ui/dialog";
+import {
+  Drawer,
+  DrawerTrigger,
+  DrawerContent,
+  DrawerTitle,
+  DrawerDescription,
+  DrawerClose,
+} from "@/components/ui/drawer";
 import Activity from "@/activity";
 import Records from "@/records";
 
@@ -85,6 +101,45 @@ function Menus({ dir }: { dir: "ltr" | "rtl" }) {
   );
 }
 
+function OverlayCases() {
+  const [clicks, setClicks] = useState(0);
+  return (
+    <div data-overlay-cases="" className="flex flex-wrap gap-3">
+      <button
+        type="button"
+        data-background=""
+        className="min-h-10"
+        onClick={() => setClicks((n) => n + 1)}
+      >
+        Background {clicks}
+      </button>
+      {[true, false].map((modal) => {
+        const mode = modal ? "Modal" : "Nonmodal";
+        return (
+          <div key={mode} className="flex gap-3">
+            <Dialog modal={modal}>
+              <DialogTrigger className="min-h-10">{mode} dialog</DialogTrigger>
+              <DialogContent>
+                <DialogTitle>{mode} dialog</DialogTitle>
+                <DialogDescription>Background input test</DialogDescription>
+                <DialogClose>Dismiss</DialogClose>
+              </DialogContent>
+            </Dialog>
+            <Drawer modal={modal}>
+              <DrawerTrigger className="min-h-10">{mode} drawer</DrawerTrigger>
+              <DrawerContent>
+                <DrawerTitle>{mode} drawer</DrawerTitle>
+                <DrawerDescription>Background input test</DrawerDescription>
+                <DrawerClose>Dismiss</DrawerClose>
+              </DrawerContent>
+            </Drawer>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 const payments = Array.from({ length: 11 }, (_, i) => ({
   id: String(i),
   status: "success" as const,
@@ -99,6 +154,7 @@ export default function ConsumerControls() {
       <summary style={{ color: "CanvasText", backgroundColor: "Canvas" }}>
         Installed component checks
       </summary>
+      <OverlayCases />
       <Code readOnly />
       <Code readOnly={false} />
       <Menus dir="ltr" />

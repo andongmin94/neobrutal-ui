@@ -4,6 +4,38 @@ export async function verifyRegressions(page, expect, width) {
   page.setDefaultTimeout(10000);
   const sample = page.locator("[data-regressions]");
   await sample.locator(":scope > summary").click();
+  const cases = sample.locator("[data-overlay-cases]");
+  const outside = cases.locator("[data-background]");
+  let clicks = 0;
+  for (const kind of ["dialog", "drawer"]) {
+    for (const modal of [true, false]) {
+      const name = (modal ? "Modal " : "Nonmodal ") + kind;
+      const trigger = cases.getByRole("button", { name, exact: true });
+      const dialog = page.getByRole("dialog", { name, exact: true });
+      await cases.evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
+      await trigger.press("Enter");
+      await expect(dialog).toBeVisible();
+      const backdrop = page.locator('[data-slot="' + kind + '-overlay"]');
+      if (modal) await expect(backdrop).toBeVisible();
+      else await expect(backdrop).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect(trigger).toBeFocused();
+
+      await trigger.press("Enter");
+      await expect(dialog).toBeVisible();
+      const box = await outside.boundingBox();
+      assert.ok(box);
+      // A real hit test verifies which element receives the pointer, even when
+      // the background is inert and Playwright cannot click it by role.
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      if (!modal) clicks++;
+      await expect(outside).toHaveText("Background " + clicks);
+      await expect(dialog).toBeHidden();
+      await expect(outside).toHaveText("Background " + clicks);
+    }
+  }
+
   for (const [name, value, counts] of [
     ["locked", "1234", "1/0"],
     ["editable", "9876", "1/1"],

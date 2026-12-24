@@ -7,8 +7,13 @@ import { gzipSync } from "node:zlib";
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { site } from "./release-catalog.mjs";
-import { checkAssets, enforceBudgets, initialAssets, measureBuild } from "./check-build-budget.mjs";
+import {
+  budgetRoutes,
+  checkAssets,
+  enforceBudgets,
+  initialAssets,
+  measureBuild,
+} from "./check-build-budget.mjs";
 
 test("initial assets include entry scripts, modulepreloads and CSS once, excluding inline examples", () => {
   const assets = initialAssets(
@@ -79,13 +84,13 @@ test("the compressed per-page sum is measured from emitted bytes and enforced at
   assert.equal(pages[0].javascript.gzipBytes, javascript);
   assert.equal(pages[0].stylesheet.gzipBytes, stylesheet);
   assert.equal(pages[0].javascript.files.length, 2);
-  assert.doesNotThrow(() => enforceBudgets(pages, { "/en": { javascript, stylesheet } }));
+  assert.doesNotThrow(() => enforceBudgets(pages, { javascript, stylesheet }));
   assert.throws(
-    () => enforceBudgets(pages, { "/en": { javascript: javascript - 1, stylesheet } }),
+    () => enforceBudgets(pages, { javascript: javascript - 1, stylesheet }),
     /Initial asset budget exceeded/,
   );
   assert.throws(
-    () => enforceBudgets(pages, { "/en": { javascript, stylesheet: stylesheet - 1 } }),
+    () => enforceBudgets(pages, { javascript, stylesheet: stylesheet - 1 }),
     /Initial asset budget exceeded/,
   );
   fs.unlinkSync(path.join(root, "assets/shared.js"));
@@ -110,7 +115,7 @@ test("the CLI rejects excessive aggregate transfer even when each asset fits", (
   }
   fs.writeFileSync(path.join(assets, "font.woff2"), "font");
   fs.writeFileSync(path.join(assets, "app.css"), "html{}");
-  for (const route of Object.keys(site.budget.initialKiB)) {
+  for (const route of [...budgetRoutes, "/ja/guide"]) {
     const target = path.join(directory, route);
     fs.mkdirSync(target, { recursive: true });
     fs.writeFileSync(
@@ -119,6 +124,7 @@ test("the CLI rejects excessive aggregate transfer even when each asset fits", (
     );
   }
   checkAssets(directory);
+  assert.ok(measureBuild(directory).some((page) => page.route === "/ja/guide"));
   const script = fileURLToPath(new URL("./check-build-budget.mjs", import.meta.url));
   assert.throws(
     () => execFileSync(process.execPath, [script], { cwd: root, stdio: "pipe" }),

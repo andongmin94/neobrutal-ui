@@ -1,13 +1,4 @@
 {
-  "budget": {
-    "totalCssKiB": 448,
-    "initialKiB": {
-      "/": { "javascript": 280, "stylesheet": 60 },
-      "/docs/button": { "javascript": 280, "stylesheet": 60 },
-      "/docs/chart": { "javascript": 280, "stylesheet": 60 },
-      "/templates/cms": { "javascript": 280, "stylesheet": 60 }
-    }
-  },
   "home": "/",
   "clientTemplates": true,
   "component": "/docs/{slug}",
@@ -38,5 +29,11 @@
   ],
   "dialog": "Edit profile",
   "chartPreview": ".component-preview--primary .component-preview__canvas",
-  "templateReady": "[data-template-preview]"
+  "templateReady": "[data-template-preview]",
+  "styling": "/styling",
+  "deferredPreview": [
+    "button",
+    "components"
+  ],
+  "menuAction": "Copy install command"
 }

@@ -4,16 +4,34 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 
-import { dist, index, site } from "./release-catalog.mjs";
+import { dist, entries, index, site } from "./release-catalog.mjs";
 
 const origin = index.homepage;
 const kibibyte = 1024;
-const pageBudgets = Object.fromEntries(
-  Object.entries(site.budget.initialKiB).map(([route, { javascript, stylesheet }]) => [
-    route,
-    { javascript: javascript * kibibyte, stylesheet: stylesheet * kibibyte },
+// The initial HTML budget is identical across registries, including all deep links.
+export const budgetRoutes = [
+  ...new Set([
+    site.home,
+    site.styling,
+    ...entries.map((e) => e.route),
+    ...entries
+      .filter((e) => site.fullscreen && e.kind === "template")
+      .map((e) => site.fullscreen.replace("{name}", e.name)),
   ]),
-);
+];
+const pageBudget = { javascript: 280 * kibibyte, stylesheet: 60 * kibibyte };
+
+function allRoutes(directory) {
+  // Keep required catalog paths even if a page disappeared. Include localized
+  // pages and guides as well. A localized site has only a redirect at "/".
+  const routes = new Set(budgetRoutes);
+  for (const file of fs.readdirSync(directory, { recursive: true })) {
+    if (path.basename(file) === "index.html" && file !== "index.html") {
+      routes.add("/" + path.dirname(file).split(path.sep).join("/"));
+    }
+  }
+  return [...routes];
+}
 
 export function checkAssets(directory) {
   const assets = path.join(directory, "assets");
@@ -37,7 +55,7 @@ export function checkAssets(directory) {
     }
   }
   assert.ok(fonts > 0, "missing production fonts");
-  assert.ok(css > 0 && css <= site.budget.totalCssKiB * kibibyte, "total CSS: " + css + " bytes");
+  assert.ok(css > 0 && css <= 448 * kibibyte, "total CSS: " + css + " bytes");
 }
 
 export function initialAssets(html, route) {
@@ -91,7 +109,7 @@ export function initialAssets(html, route) {
   return assets;
 }
 
-export function measureBuild(directory = dist, routes = Object.keys(pageBudgets)) {
+export function measureBuild(directory = dist, routes = allRoutes(directory)) {
   const root = path.resolve(directory);
   const cache = new Map();
   function measure(asset) {
@@ -128,12 +146,11 @@ export function measureBuild(directory = dist, routes = Object.keys(pageBudgets)
   });
 }
 
-export function enforceBudgets(pages, budgets = pageBudgets) {
+export function enforceBudgets(pages, budget = pageBudget) {
   const failures = [];
   for (const page of pages) {
-    assert.ok(budgets[page.route], `Missing budget for ${page.route}`);
     for (const kind of ["javascript", "stylesheet"]) {
-      const limit = budgets[page.route][kind];
+      const limit = budget[kind];
       assert.ok(
         Number.isSafeInteger(limit) && limit > 0,
         `Invalid ${kind} budget for ${page.route}`,
@@ -158,12 +175,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         javascript: {
           files: page.javascript.files.length,
           gzipKiB: +(page.javascript.gzipBytes / kibibyte).toFixed(1),
-          limitKiB: pageBudgets[page.route].javascript / kibibyte,
+          limitKiB: pageBudget.javascript / kibibyte,
         },
         stylesheet: {
           files: page.stylesheet.files.length,
           gzipKiB: +(page.stylesheet.gzipBytes / kibibyte).toFixed(1),
-          limitKiB: pageBudgets[page.route].stylesheet / kibibyte,
+          limitKiB: pageBudget.stylesheet / kibibyte,
         },
       })),
       null,

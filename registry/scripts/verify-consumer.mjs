@@ -236,6 +236,7 @@ async function verifyTarget(target, fixtureDirectory, scenario) {
         "data-table",
         "navigation-menu",
         "dialog",
+        "drawer",
         "sheet",
         "popover",
         "pagination",

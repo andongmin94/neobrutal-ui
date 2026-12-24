@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { assertItemContent } from "./item-content.mjs";
 import { registryItemSchema, registrySchema } from "shadcn/schema";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -23,12 +24,7 @@ test("the directory entry, source index and public inventory agree", () => {
   assert.equal(new URL(entry.homepage).protocol, "https:");
   assert.ok(byName.size > 0);
   assert.equal(byName.size, index.items.length, "duplicate item names");
-  assert.deepEqual(
-    JSON.parse(read("registry.json"))
-      .items.map((item) => item.name)
-      .sort(),
-    [...byName.keys()].sort(),
-  );
+  assert.deepEqual(index, JSON.parse(read("registry.json")));
   assert.deepEqual(
     readdirSync(join(root, directory)).sort(),
     ["registry", ...byName.keys()].map((name) => name + ".json").sort(),
@@ -86,18 +82,8 @@ for (const [name, item] of documents) {
   for (const file of item.files ?? []) owned.add(file.path);
   test(name + ": installable schema, dependency and source fidelity", () => {
     registryItemSchema.parse(item);
-    assert.equal(item.name, name);
-    assert.equal(item.type, meta.type);
+    assertItemContent(item, meta, read);
     assert.ok(meta.title?.trim() && meta.description?.trim(), name);
-    assert.deepEqual(dependencies(item).sort(), dependencies(meta).sort());
-    assert.deepEqual(
-      (item.dependencies ?? []).slice().sort(),
-      (meta.dependencies ?? []).slice().sort(),
-    );
-    assert.deepEqual(
-      (item.files ?? []).map((f) => f.path),
-      (meta.files ?? []).map((f) => f.path),
-    );
     if (["registry:style", "registry:base"].includes(item.type)) {
       assert.ok(Object.keys(item.cssVars ?? {}).length, name);
     } else {
@@ -110,7 +96,6 @@ for (const [name, item] of documents) {
       targets.add(target);
       assert.ok(resolve(root, file.path).startsWith(resolve(root) + sep));
       assert.ok(file.content?.trim(), file.path);
-      assert.equal(file.content.replaceAll("\r\n", "\n").trim(), read(file.path).trim(), file.path);
       assert.ok(!meta.files.find((f) => f.path === file.path).content, "source leaked into index");
     }
   });
@@ -122,4 +107,16 @@ test("every maintained component or block has an owning item", () => {
       assert.ok(owned.has(source), "Not installed by any registry item: " + source);
     }
   }
+});
+
+test("reject unexpected installation effects and changed targets", () => {
+  const meta = byName.get("button");
+  const item = documents.get("button");
+  for (const patch of [
+    { css: { ".example": { color: "red" } } },
+    { cssVars: { light: { accent: "red" } } },
+    { envVars: { EXAMPLE: "true" } },
+    { files: item.files.map((file) => ({ ...file, target: "@ui/unexpected.tsx" })) },
+  ])
+    assert.throws(() => assertItemContent({ ...item, ...patch }, meta, read));
 });
