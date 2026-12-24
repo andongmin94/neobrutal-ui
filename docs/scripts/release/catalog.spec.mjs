@@ -268,7 +268,13 @@ test("select commits a new value and closes its popup", async ({ page }) => {
     await trigger.selectOption(current);
     await expect(trigger).toHaveValue(current);
   } else {
-    const before = (await trigger.innerText()).trim();
+    // Read the live label only. The trigger may contain a decorative caret
+    // and an inert copy of its contents while the glass effect is active.
+    const value = trigger.locator(
+      '[data-slot="select-value"]:not([inert] *, [aria-hidden=true] *)',
+    );
+    await expect(value).toBeVisible();
+    const before = (await value.innerText()).trim();
     const popup = page.getByRole("listbox").first();
     for (const key of ["Escape", "Enter"]) {
       await trigger.press("ArrowDown");
@@ -284,8 +290,7 @@ test("select commits a new value and closes its popup", async ({ page }) => {
       await page.keyboard.press(key);
       await expect(popup).toBeHidden();
       await expect(trigger).toBeFocused();
-      // innerText omits the decorative caret. textContent would also match an unchanged value.
-      await expect(trigger).toHaveText(key === "Escape" ? before : wanted, { useInnerText: true });
+      await expect(value).toHaveText(key === "Escape" ? before : wanted, { useInnerText: true });
     }
   }
 });
