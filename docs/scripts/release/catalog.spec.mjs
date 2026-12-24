@@ -133,6 +133,10 @@ for (const item of pages) {
         });
         expect(broken, item.route).toEqual([]);
       }
+      // Scan the whole document from its normal entry position. Centering a lazy
+      // preview can leave an unrelated toolbar halfway under the sticky header.
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+      await expect(preview).toBeVisible();
       await audit(page);
       expect(errors).toEqual([]);
     });

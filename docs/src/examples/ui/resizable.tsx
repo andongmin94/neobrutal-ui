@@ -35,9 +35,13 @@ export default function ResizableDemo() {
               <div className="border-b-2 border-border px-3 py-2 text-xs font-heading uppercase tracking-wide">
                 components/hero.tsx
               </div>
-              <pre className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-[11px] leading-5 sm:text-xs">
-                {`export function Hero() {\n  return <section>Build boldly.</section>\n}`}
-              </pre>
+              <textarea
+                aria-label="Hero component source"
+                readOnly
+                spellCheck={false}
+                className="min-h-0 w-full flex-1 resize-none overflow-auto bg-transparent p-3 font-mono text-[11px] leading-5 sm:text-xs"
+                value={`export function Hero() {\n  return <section>Build boldly.</section>\n}`}
+              />
             </div>
           </ResizablePanel>
           <ResizableHandle withHandle aria-label="Resize preview panel" />

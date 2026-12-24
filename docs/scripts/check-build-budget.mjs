@@ -1,102 +1,174 @@
+import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { measureInitialJavaScript } from "./initial-js-budget.ts";
+import { pathToFileURL } from "node:url";
+import { gzipSync } from "node:zlib";
 
-const assetsDirectory = path.resolve("dist", "public", "assets");
+import { dist, index, site } from "./release-catalog.mjs";
+
+const origin = index.homepage;
 const kibibyte = 1024;
-const limits = {
-  largestJavaScript: 700 * kibibyte,
-  largestStylesheet: 384 * kibibyte,
-  totalStylesheets: 448 * kibibyte,
-  largestFont: 512 * kibibyte,
-  initialJavaScriptGzip: 280 * kibibyte,
-};
-const representativeRoutes = ["/", "/docs/button", "/docs/chart", "/templates/cms"];
+const pageBudgets = Object.fromEntries(
+  Object.entries(site.budget.initialKiB).map(([route, { javascript, stylesheet }]) => [
+    route,
+    { javascript: javascript * kibibyte, stylesheet: stylesheet * kibibyte },
+  ]),
+);
 
-if (!fs.existsSync(assetsDirectory)) {
-  throw new Error(`Build assets do not exist: ${assetsDirectory}`);
+export function checkAssets(directory) {
+  const assets = path.join(directory, "assets");
+  const files = fs.readdirSync(assets, { recursive: true });
+  let css = 0;
+  let fonts = 0;
+  for (const name of files) {
+    if (!/\.(m?js|css|woff2?|otf|ttf|eot)$/i.test(name)) continue;
+    const bytes = fs.statSync(path.join(assets, name)).size;
+    const size = name + " is " + bytes + " bytes";
+    assert.ok(bytes > 0, size);
+    if (/\.m?js$/i.test(name)) {
+      assert.ok(bytes <= 500_000, size + " (limit 500 kB)");
+    } else if (/\.css$/i.test(name)) {
+      assert.ok(bytes <= 384 * kibibyte, size + " (limit 384 KiB)");
+      css += bytes;
+    } else {
+      assert.match(name, /\.woff2$/i);
+      assert.ok(bytes <= 512 * kibibyte, size + " (limit 512 KiB)");
+      fonts++;
+    }
+  }
+  assert.ok(fonts > 0, "missing production fonts");
+  assert.ok(css > 0 && css <= site.budget.totalCssKiB * kibibyte, "total CSS: " + css + " bytes");
 }
 
-const files = fs
-  .readdirSync(assetsDirectory, { recursive: true })
-  .filter((entry) => typeof entry === "string")
-  .map((entry) => path.join(assetsDirectory, entry))
-  .filter((entry) => fs.statSync(entry).isFile())
-  .map((entry) => ({
-    path: path.relative(assetsDirectory, entry).replaceAll("\\", "/"),
-    bytes: fs.statSync(entry).size,
-    extension: path.extname(entry).toLowerCase(),
-  }));
-
-function assetsWithExtensions(extensions) {
-  return files.filter((file) => extensions.has(file.extension));
+export function initialAssets(html, route) {
+  // Inline data and commented examples must not become imaginary requests.
+  const markup = html
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/(<script\b[^>]*>)[\s\S]*?<\/script\s*>/gi, "$1</script>");
+  const assets = { javascript: new Set(), stylesheet: new Set() };
+  for (const tag of markup.match(/<(?:script|link)\b[^>]*>/gi) ?? []) {
+    const attributes = Object.fromEntries(
+      [...tag.matchAll(/\b([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)].map(
+        ([, name, double, single, bare]) => [name.toLowerCase(), double ?? single ?? bare],
+      ),
+    );
+    const rel = attributes.rel?.toLowerCase().split(/\s+/) ?? [];
+    let kind;
+    let source;
+    if (/^<script\b/i.test(tag) && attributes.src) {
+      kind = "javascript";
+      source = attributes.src;
+    } else if (rel.includes("modulepreload")) {
+      kind = "javascript";
+      source = attributes.href;
+    } else if (
+      rel.includes("stylesheet") ||
+      (rel.includes("preload") && attributes.as?.toLowerCase() === "style")
+    ) {
+      kind = "stylesheet";
+      source = attributes.href;
+    } else {
+      continue;
+    }
+    assert.ok(source, `${route}: initial ${kind} has no URL`);
+    const url = new URL(source.replaceAll("&amp;", "&"), origin + route);
+    assert.equal(
+      url.origin,
+      origin,
+      `${route}: external initial asset cannot be measured locally: ${source}`,
+    );
+    const pathname = decodeURIComponent(url.pathname);
+    assert.match(
+      pathname,
+      kind === "javascript" ? /^\/assets\/.+\.m?js$/ : /^\/assets\/.+\.css$/,
+      `${route}: unexpected initial ${kind} URL: ${source}`,
+    );
+    assert.ok(!pathname.split("/").includes(".."), `${route}: asset escapes build output`);
+    assets[kind].add(pathname);
+  }
+  assert.ok(assets.javascript.size, `${route}: no initial JavaScript assets found`);
+  assert.ok(assets.stylesheet.size, `${route}: no initial stylesheets found`);
+  return assets;
 }
 
-function largest(filesInGroup) {
-  return filesInGroup.reduce((current, file) => (file.bytes > current.bytes ? file : current), {
-    path: "(none)",
-    bytes: 0,
+export function measureBuild(directory = dist, routes = Object.keys(pageBudgets)) {
+  const root = path.resolve(directory);
+  const cache = new Map();
+  function measure(asset) {
+    if (!cache.has(asset)) {
+      const file = path.resolve(root, `.${asset}`);
+      const relative = path.relative(root, file);
+      assert.ok(
+        !relative.startsWith("..") && !path.isAbsolute(relative),
+        `Asset escapes build output: ${asset}`,
+      );
+      const content = fs.readFileSync(file);
+      cache.set(asset, { asset, bytes: content.length, gzipBytes: gzipSync(content).length });
+    }
+    return cache.get(asset);
+  }
+  return routes.map((route) => {
+    assert.match(route, /^\/[a-z0-9/-]*$/, `Invalid route: ${route}`);
+    const html = fs.readFileSync(path.join(root, route, "index.html"), "utf8");
+    const assets = initialAssets(html, route);
+    const totals = Object.fromEntries(
+      Object.entries(assets).map(([kind, paths]) => {
+        const files = [...paths].map(measure);
+        return [
+          kind,
+          {
+            bytes: files.reduce((sum, file) => sum + file.bytes, 0),
+            gzipBytes: files.reduce((sum, file) => sum + file.gzipBytes, 0),
+            files,
+          },
+        ];
+      }),
+    );
+    return { route, ...totals };
   });
 }
 
-function formatBytes(bytes) {
-  return `${(bytes / kibibyte).toFixed(1)} KiB`;
+export function enforceBudgets(pages, budgets = pageBudgets) {
+  const failures = [];
+  for (const page of pages) {
+    assert.ok(budgets[page.route], `Missing budget for ${page.route}`);
+    for (const kind of ["javascript", "stylesheet"]) {
+      const limit = budgets[page.route][kind];
+      assert.ok(
+        Number.isSafeInteger(limit) && limit > 0,
+        `Invalid ${kind} budget for ${page.route}`,
+      );
+      if (page[kind].gzipBytes > limit)
+        failures.push(
+          `${page.route} ${kind}: ${(page[kind].gzipBytes / kibibyte).toFixed(1)} KiB gzip > ${(limit / kibibyte).toFixed(1)} KiB`,
+        );
+    }
+  }
+  assert.equal(failures.length, 0, `Initial asset budget exceeded:\n${failures.join("\n")}`);
 }
 
-const scripts = assetsWithExtensions(new Set([".js", ".mjs"]));
-const stylesheets = assetsWithExtensions(new Set([".css"]));
-const fonts = assetsWithExtensions(new Set([".woff", ".woff2", ".ttf", ".otf"]));
-const largestScript = largest(scripts);
-const largestStylesheet = largest(stylesheets);
-const largestFont = largest(fonts);
-const totalStylesheets = stylesheets.reduce((total, file) => total + file.bytes, 0);
-const failures = [];
-// Count each emitted module URL once, as individually compressed HTTP responses.
-// The previous build used 234 KiB per route; 280 KiB leaves about 20% headroom.
-const initialJavaScript = representativeRoutes.map((route) =>
-  measureInitialJavaScript(path.dirname(assetsDirectory), route),
-);
-
-for (const [label, actual, limit] of [
-  ["largest JavaScript asset", largestScript.bytes, limits.largestJavaScript],
-  ["largest stylesheet", largestStylesheet.bytes, limits.largestStylesheet],
-  ["total stylesheets", totalStylesheets, limits.totalStylesheets],
-  ["largest font asset", largestFont.bytes, limits.largestFont],
-  ...initialJavaScript.map(({ route, gzipBytes }) => [
-    `${route} initial JavaScript (gzip)`,
-    gzipBytes,
-    limits.initialJavaScriptGzip,
-  ]),
-]) {
-  if (actual > limit) failures.push(`${label}: ${formatBytes(actual)} > ${formatBytes(limit)}`);
-}
-
-const nonWoff2Fonts = fonts.filter((file) => file.extension !== ".woff2");
-if (nonWoff2Fonts.length) {
-  failures.push(`non-WOFF2 font assets: ${nonWoff2Fonts.map((file) => file.path).join(", ")}`);
-}
-
-console.log(
-  JSON.stringify(
-    {
-      largestJavaScript: { ...largestScript, size: formatBytes(largestScript.bytes) },
-      largestStylesheet: { ...largestStylesheet, size: formatBytes(largestStylesheet.bytes) },
-      totalStylesheets: formatBytes(totalStylesheets),
-      largestFont: { ...largestFont, size: formatBytes(largestFont.bytes) },
-      fontAssetCount: fonts.length,
-      initialJavaScript: initialJavaScript.map(({ route, assets, bytes, gzipBytes }) => ({
-        route,
-        assetCount: assets.length,
-        rawSize: formatBytes(bytes),
-        gzipSize: formatBytes(gzipBytes),
-        gzipLimit: formatBytes(limits.initialJavaScriptGzip),
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const directory = path.resolve("dist/public");
+  checkAssets(directory);
+  const pages = measureBuild(directory);
+  console.log(
+    JSON.stringify(
+      pages.map((page) => ({
+        route: page.route,
+        javascript: {
+          files: page.javascript.files.length,
+          gzipKiB: +(page.javascript.gzipBytes / kibibyte).toFixed(1),
+          limitKiB: pageBudgets[page.route].javascript / kibibyte,
+        },
+        stylesheet: {
+          files: page.stylesheet.files.length,
+          gzipKiB: +(page.stylesheet.gzipBytes / kibibyte).toFixed(1),
+          limitKiB: pageBudgets[page.route].stylesheet / kibibyte,
+        },
       })),
-    },
-    null,
-    2,
-  ),
-);
-
-if (failures.length) {
-  throw new Error(`Build budget exceeded:\n- ${failures.join("\n- ")}`);
+      null,
+      2,
+    ),
+  );
+  enforceBudgets(pages);
 }

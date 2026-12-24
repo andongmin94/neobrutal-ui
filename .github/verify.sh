@@ -19,7 +19,7 @@ case "$1" in
     npm run typecheck:site
     npm run build:site
     npm run check:budget
-    node --test scripts/release.test.mjs scripts/font-budget.test.mjs scripts/verify-deployment.test.mjs
+    node --test scripts/release.test.mjs scripts/verify-deployment.test.mjs
     npm test
     ;;
   core|browser)
