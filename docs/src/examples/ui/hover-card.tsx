@@ -7,6 +7,7 @@ export default function HoverCardDemo() {
     <HoverCard>
       <HoverCardTrigger
         href="/docs"
+        tabIndex={0}
         className="inline-flex items-center gap-2 font-heading underline decoration-2 underline-offset-4"
       >
         Explore the component registry

@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "@playwright/test";
-import { site } from "./release-catalog.mjs";
+import { site, index } from "./release-catalog.mjs";
 
 const {
   DOCS_REVIEW_PROJECT: project,
@@ -26,7 +26,27 @@ export default defineConfig({
   fullyParallel: true,
   outputDir: "../test-results/review/contracts",
   reporter: [["list"], ["json", { outputFile: "../test-results/review/contracts.json" }]],
-  use: { baseURL, locale: "en-US", trace: "retain-on-failure", screenshot: "only-on-failure" },
+  use: {
+    // Keep catalog checks independent of GitHub's unauthenticated rate limit.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: baseURL,
+          localStorage: [
+            {
+              name: new URL(index.homepage).hostname.split(".")[0] + "-github-stars",
+              value: JSON.stringify({ count: 10000, fetchedAt: Date.now() }),
+            },
+          ],
+        },
+      ],
+    },
+    baseURL,
+    locale: "en-US",
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
+  },
   projects: profiles.map(([name, browserName, w, h, colorScheme]) => ({
     name,
     use: {

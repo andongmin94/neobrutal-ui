@@ -24,6 +24,9 @@ const pages = process.env.DOCS_REVIEW_PROJECT
 async function open(page, item) {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
   const response = await page.goto(item.route);
   expect(response.status(), item.route).toBe(200);
   const main = page.locator("main").first();
@@ -120,6 +123,17 @@ for (const item of pages) {
         index.homepage + item.route,
       );
       await fits(documents);
+      for (const doc of documents) {
+        const broken = await doc.evaluate(async (el) => {
+          const images = [...el.ownerDocument.images].filter(
+            (img) => img.src && new URL(img.src).origin === location.origin,
+          );
+          await Promise.all(images.map((img) => img.decode().catch(() => {})));
+          return images.filter((img) => !img.naturalWidth).map((img) => img.src);
+        });
+        expect(broken, item.route).toEqual([]);
+      }
+      await audit(page);
       expect(errors).toEqual([]);
     });
     test("text spacing and reduced motion keep content reachable", async ({ page }) => {
@@ -170,22 +184,31 @@ for (const item of pages) {
         .reduce((a, b) => a.or(b));
       if (item.kind !== "template" || (await controls.and(named).count()) !== visible.length)
         await Promise.all(visible.map((control) => expect(control).toHaveAccessibleName(/\S/)));
-      let focused = false;
-      for (const control of visible) {
-        if (!(await control.isEnabled()) || !(await control.evaluate((el) => el.tabIndex >= 0)))
-          continue;
-        await control.focus();
-        await expect(control).toBeFocused();
-        focused = true;
-        break;
-      }
-      if (
+      const required =
         item.kind === "template" ||
         ["input", "dialog", "button", "select", "checkbox", "carousel", "sidebar"].includes(
           item.name,
-        )
-      )
-        expect(focused).toBe(true);
+        );
+      const tabbable = await controls.evaluateAll((nodes) =>
+        nodes.some((el) => el.tabIndex >= 0 && !el.matches(":disabled,[aria-disabled=true]")),
+      );
+      if (required || tabbable) {
+        // Start outside the preview. Only a real Tab move may focus a control.
+        const marker = await preview.evaluateHandle((el) => {
+          const anchor = el.ownerDocument.createElement("span");
+          anchor.tabIndex = -1;
+          el.before(anchor);
+          anchor.focus();
+          return anchor;
+        });
+        await page.keyboard.press("Tab");
+        await marker.evaluate((el) => el.remove());
+        await expect
+          .poll(() => preview.evaluate((el) => el.contains(el.ownerDocument.activeElement)), {
+            message: item.route + " keyboard entry",
+          })
+          .toBe(true);
+      }
       expect(errors).toEqual([]);
     });
   });
@@ -195,6 +218,10 @@ test("home passes WCAG A and AA rules", async ({ page }) => {
   await page.goto(site.home);
   await expect(page.locator("main").first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
+  await audit(page);
+});
+
+async function audit(page) {
   const result = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
     .analyze();
@@ -204,7 +231,7 @@ test("home passes WCAG A and AA rules", async ({ page }) => {
       nodes.slice(0, 4).map((n) => [n.target, n.failureSummary]),
     ]),
   ).toEqual([]);
-});
+}
 test("dialog contains focus and returns it after Escape", async ({ page }) => {
   const { preview } = await open(page, components.get("dialog"));
   const trigger = preview.getByRole("button", { name: site.dialog, exact: true }).first();

@@ -27,5 +27,16 @@ export const entries = index.items
 export const html = (route) => read(path.join(dist, route, "index.html"));
 export const localItem = (name) =>
   JSON.parse(read(path.join(root, "registry/public/r", name + ".json")));
+const escape = RegExp.escape;
 export const installPattern = (name) =>
-  new RegExp("(?:@" + index.name + "/|/r/)" + name + "(?:\\.json)?(?![a-zA-Z0-9-])");
+  new RegExp(
+    "(?:^|\\s)(?:@" +
+      escape(index.name) +
+      "/" +
+      escape(name) +
+      "|" +
+      escape(index.homepage) +
+      "/r/" +
+      escape(name) +
+      "\\.json)(?=\\s|$)",
+  );

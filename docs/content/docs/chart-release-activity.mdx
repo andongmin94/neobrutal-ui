@@ -30,20 +30,20 @@ Install [Chart](/docs/chart) and [Card](/docs/card), then create **`components/u
 import ChartReleaseActivity from "@/components/ui/chart-release-activity";
 
 export default function AdoptionReport() {
-  return <ChartReleaseActivity />;
+  return <ChartReleaseActivity data={[{ release: "R1", installs: 30, updates: 10 }, { release: "R2", installs: 60, updates: 20 }]} />;
 }
 ```
 
 ## API reference
 
-This editable recipe has no required props. Change the constants in the installed source to connect application data.
+Pass your release history in ascending date order. Omit `data` to use the six sample releases.
 
 | Source / control | Purpose |
 | --- | --- |
-| `releases` | Ordered release labels with nonnegative install and update counts. |
+| `data?: readonly ReleaseActivityPoint[]` | Unique release labels with nonnegative install and update counts. |
 | `config` | Series labels and shared-theme colors. |
 | Activity measure | Counts or shares, with matching vertical-axis units. |
-| Release period | All six releases or the latest three. |
+| Release period | The latest six or three releases. |
 | View activity data | Exact counts and per-release update shares. |
 
 The chart, summary, and table include releases with both counts recorded. A release with zero events has no update share, marked with a dash. Normalized areas show composition. Tooltips retain the original event counts.

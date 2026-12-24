@@ -13,7 +13,8 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart";
 
-const releases = [
+export type ReleaseActivityPoint = { release: string; installs: number; updates: number };
+const sample = [
   { release: "R1", installs: 148, updates: 62 },
   { release: "R2", installs: 232, updates: 104 },
   { release: "R3", installs: 196, updates: 88 },
@@ -30,10 +31,14 @@ const config = {
 } satisfies ChartConfig;
 const number = new Intl.NumberFormat("en-US");
 
-export default function ChartReleaseActivity() {
+export default function ChartReleaseActivity({
+  data: releases,
+}: {
+  data?: readonly ReleaseActivityPoint[];
+}) {
   const [view, setView] = useState("count");
   const [range, setRange] = useState("6");
-  const data = releases
+  const data = (releases ?? sample)
     .slice(-Number(range))
     .filter((row) => Number.isFinite(row.installs) && Number.isFinite(row.updates));
   const installs = data.reduce((total, row) => total + row.installs, 0);

@@ -46,7 +46,8 @@ jobs:
         working-directory: docs
         run: |
           npx playwright install --with-deps chromium
-          npm run test:smoke 2>&1 | tee production-smoke.log
+          npm run test:cloudflare 2>&1 | tee production-smoke.log
+          npm run test:smoke 2>&1 | tee -a production-smoke.log
       - name: Save production smoke evidence
         if: ${{ !cancelled() && steps.smoke.outcome != 'skipped' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import test from "node:test";
 import { probeDeployment } from "./verify-deployment.mjs";
 
+const { home: route } = JSON.parse(
+  readFileSync(new URL("../../.github/verification.json", import.meta.url), "utf8"),
+);
 const commit = "a".repeat(40);
 const home =
   '<script type="module" src="/assets/client.js"></script><link rel="modulepreload" href="/assets/shared.js">';
@@ -14,7 +18,7 @@ async function fixture(t, overrides = {}) {
   let maxActive = 0;
   const routes = {
     "/build-info.json": [200, "application/json", JSON.stringify({ commit })],
-    "/": [200, "text/html; charset=utf-8", home],
+    [route]: [200, "text/html; charset=utf-8", home],
     "/assets/client.js": [200, "text/javascript; charset=utf-8", "export {};"],
     "/assets/shared.js": [200, "application/javascript", "export {};"],
     ...overrides,
@@ -54,9 +58,9 @@ test("a different deployment SHA cannot report ready or fetch the home graph", a
 });
 
 test("a matching deployment marker cannot hide a missing home", async (t) => {
-  const site = await fixture(t, { "/": [404, "text/html", "<h1>Not found</h1>"] });
-  await assert.rejects(probeDeployment(site.origin, commit), /\/ must return 200/);
-  assert.deepEqual(site.requests, ["/build-info.json", "/"]);
+  const site = await fixture(t, { [route]: [404, "text/html", "<h1>Not found</h1>"] });
+  await assert.rejects(probeDeployment(site.origin, commit), /must return 200/);
+  assert.deepEqual(site.requests, ["/build-info.json", route]);
 });
 
 test("a missing modulepreload blocks readiness", async (t) => {
@@ -74,9 +78,9 @@ test("a non-HTML home and an HTML home without local module assets block readine
     ["application/json", "{}"],
     ["text/html", "<h1>Not hydrated</h1>"],
   ]) {
-    const site = await fixture(t, { "/": [200, type, body] });
+    const site = await fixture(t, { [route]: [200, type, body] });
     await assert.rejects(probeDeployment(site.origin, commit));
-    assert.deepEqual(site.requests, ["/build-info.json", "/"]);
+    assert.deepEqual(site.requests, ["/build-info.json", route]);
   }
 });
 
@@ -90,13 +94,13 @@ test("available modules report ready with unique local assets and at most four r
     <!-- <script type="module" src="/assets/comment.js"></script> -->
     <script>const ignored = '<link rel="modulepreload" href="/assets/inline-string.js">';</script>`;
   const site = await fixture(t, {
-    "/": [200, "text/html", html],
+    [route]: [200, "text/html", html],
     ...Object.fromEntries(modules.map((url) => [url, [200, "text/javascript", "export {};", 20]])),
   });
   await probeDeployment(site.origin, commit);
   assert.deepEqual(
     [...site.requests].sort(),
-    ["/build-info.json", "/", "/assets/client.js", "/assets/shared.js", ...modules].sort(),
+    ["/build-info.json", route, "/assets/client.js", "/assets/shared.js", ...modules].sort(),
   );
   assert.ok(site.maxActive() <= 4, `observed ${site.maxActive()} parallel requests`);
   assert.ok(site.maxActive() > 1, "the module batch should execute concurrently");

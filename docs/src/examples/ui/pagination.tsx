@@ -54,7 +54,7 @@ export default function PaginationDemo() {
             text="Prev"
             href={page === 1 ? undefined : `?page=${page - 1}`}
             aria-disabled={page === 1}
-            tabIndex={page === 1 ? -1 : undefined}
+            tabIndex={page === 1 ? -1 : 0}
           />
         </PaginationItem>
         {tokens.map((token) =>
@@ -66,6 +66,7 @@ export default function PaginationDemo() {
               }
             >
               <PaginationLink
+                tabIndex={0}
                 href={`?page=${token}`}
                 isActive={page === token}
                 aria-label={`Go to page ${token}`}
@@ -83,7 +84,7 @@ export default function PaginationDemo() {
           <PaginationNext
             href={page === pageCount ? undefined : `?page=${page + 1}`}
             aria-disabled={page === pageCount}
-            tabIndex={page === pageCount ? -1 : undefined}
+            tabIndex={page === pageCount ? -1 : 0}
           />
         </PaginationItem>
       </PaginationContent>

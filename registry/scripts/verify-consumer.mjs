@@ -244,6 +244,9 @@ async function verifyTarget(target, fixtureDirectory, scenario) {
         "tabs",
         "combobox",
         "dropdown-menu",
+        "menubar",
+        "context-menu",
+        "input-otp",
         "carousel",
         "slider",
       ].includes(item.name) ||
@@ -295,7 +298,7 @@ async function verifyTarget(target, fixtureDirectory, scenario) {
   }
 
   if (scenario === "standard") {
-    if (target === "vite") createViteBundleEntry(fixtureDirectory, initialConfig.aliases);
+    createBundleEntry(target, fixtureDirectory, initialConfig.aliases);
   } else {
     writeBrowserEntry(
       target,
@@ -325,8 +328,24 @@ function writeBrowserEntry(target, directory, aliases, scenario, items) {
   const existing = scenario === "existing";
   const sample = product.fixture({ directory, aliases, existing, items, writeFile, root });
   const ui = product.ui(aliases);
+  if (existing) {
+    const fixture = (name) =>
+      fs
+        .readFileSync(path.join(root, "scripts/fixtures", name + ".tsx"), "utf8")
+        .replaceAll("@/components/ui", ui);
+    const records = product.records(aliases);
+    if (records === "@/records")
+      writeFile(path.join(directory, "src/records.tsx"), fixture("records"));
+    writeFile(
+      path.join(directory, "src/consumer-controls.tsx"),
+      fixture("consumer-controls")
+        .replace('import Activity from "@/activity";', product.activity(aliases))
+        .replace('"@/records"', JSON.stringify(records)),
+    );
+  }
   const source = [
     '"use client";',
+    ...(existing ? ['import ConsumerControls from "@/consumer-controls";'] : []),
     'import { Button } from "' + ui + '/button";',
     ...(existing
       ? [
@@ -345,6 +364,7 @@ function writeBrowserEntry(target, directory, aliases, scenario, items) {
       ? [
           "<Dialog><DialogTrigger render={<Button/>}>Review settings</DialogTrigger><DialogContent><DialogTitle>Settings</DialogTitle><DialogDescription>Check the installed controls.</DialogDescription><Button>Save</Button></DialogContent></Dialog>",
           sample.content,
+          "<ConsumerControls/>",
         ]
       : []),
     sample.end ?? "",
@@ -478,26 +498,33 @@ function createViteFixture(directory) {
   );
 }
 
-function createViteBundleEntry(directory, aliases) {
+function createBundleEntry(target, directory, aliases) {
   const componentFiles = [aliases.components, aliases.lib, aliases.hooks]
     .flatMap((alias) => collectFiles(path.join(directory, alias.replace(/^@\//, "src/"))))
     .filter((file) => /\.[cm]?[jt]sx?$/.test(file) && !file.endsWith(".d.ts"));
   if (componentFiles.length === 0)
-    throw new Error("The Vite consumer did not install any component modules");
+    throw new Error("The consumer did not install any component modules");
   const imports = componentFiles
     .sort()
-    .map((file) => {
+    .map((file, i) => {
       const modulePath = path
         .relative(path.join(directory, "src"), file)
         .replaceAll("\\", "/")
         .replace(/\.[cm]?[jt]sx?$/, "");
-      return `import "./${modulePath}";`;
+      return `import * as item${i} from "@/${modulePath}";`;
     })
     .join("\n");
-  writeFile(path.join(directory, "src", "registry-smoke.ts"), `${imports}\n`);
+  const entry = target === "next" ? "app/page.tsx" : "App.tsx";
+  // Consume the exports so production builds cannot tree-shake the entire fixture.
+  const modules = componentFiles.map((_, i) => "item" + i).join(", ");
   writeFile(
-    path.join(directory, "src", "App.tsx"),
-    'import "./registry-smoke";\nexport default function App() { return <main>Registry consumer</main>; }\n',
+    path.join(directory, "src", entry),
+    [
+      '"use client";',
+      imports,
+      "const modules=[" + modules + "];",
+      "export default function Page() { return <main>{modules.map(m=>Object.keys(m).join(',')).join(' ')}</main>; }",
+    ].join("\n"),
   );
 }
 

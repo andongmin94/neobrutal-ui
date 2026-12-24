@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
+const { home: route } = JSON.parse(
+  readFileSync(new URL("../../.github/verification.json", import.meta.url), "utf8"),
+);
 function moduleAssets(html, origin) {
   const assets = new Set();
   // Read emitted tags only; never execute scripts or follow links embedded in script bodies.
@@ -27,7 +31,7 @@ function moduleAssets(html, origin) {
     if (!moduleScript && !modulePreload) continue;
     const reference = attributes.get(moduleScript ? "src" : "href");
     if (!reference) continue;
-    const url = new URL(reference, `${origin}/`);
+    const url = new URL(reference, `${origin}${route}`);
     if (
       url.origin === origin &&
       url.pathname.startsWith("/assets/") &&
@@ -37,7 +41,10 @@ function moduleAssets(html, origin) {
       assets.add(url.href);
     }
   }
-  assert.ok(assets.size > 0, "/ has no same-origin /assets/ module scripts or modulepreloads");
+  assert.ok(
+    assets.size > 0,
+    route + " has no same-origin /assets/ module scripts or modulepreloads",
+  );
   return [...assets];
 }
 
@@ -60,8 +67,8 @@ export async function probeDeployment(origin, expectedCommit, signal) {
     `production reports ${deployed.commit ?? "no commit"}`,
   );
 
-  const home = await request(`${origin}/`);
-  assert.equal(home.status, 200, "/ must return 200");
+  const home = await request(`${origin}${route}`);
+  assert.equal(home.status, 200, route + " must return 200");
   assert.match(home.headers.get("content-type") ?? "", /^text\/html(?:\s*;|$)/i);
   const assets = moduleAssets(await home.text(), origin);
   for (let offset = 0; offset < assets.length; offset += 4) {

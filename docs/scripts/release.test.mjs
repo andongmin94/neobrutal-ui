@@ -62,7 +62,20 @@ test("every UI item and block has a documentation route", () => {
 test("install target matching rejects partial names", () => {
   assert.ok(installPattern("button").test("@" + index.name + "/button"));
   assert.ok(installPattern("button").test(index.homepage + "/r/button.json"));
-  assert.ok(!installPattern("button").test("/r/button-group.json"));
+  for (const ref of [
+    "button-group.json",
+    "button.json.bak",
+    "button.js",
+    "button",
+    "button.json?stale=1",
+  ]) {
+    assert.ok(
+      !installPattern("button").test("npx shadcn@latest add " + index.homepage + "/r/" + ref),
+      ref,
+    );
+  }
+  assert.ok(!installPattern("button").test("https://wrong.invalid/r/button.json"));
+  assert.ok(!installPattern("button").test("@" + index.name + "/button.extra"));
   assert.ok(!installPattern("chart").test("@" + index.name + "/chart-revenue"));
 });
 test("production commands reference the documented item and public registry", () => {

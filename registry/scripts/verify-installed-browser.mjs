@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
+import { verifyRegressions } from "./verify-regressions.mjs";
 import { product } from "./consumer-product.mjs";
 
 export async function verifyInstalledBrowser({ target, directory, scenario, root }) {
@@ -120,6 +121,7 @@ export async function verifyInstalledBrowser({ target, directory, scenario, root
               width,
               records,
             });
+            if (scenario === "existing") await verifyRegressions(page, expect, width);
             await assertPage(page, expect, AxeBuilder, errors, width);
             await page.screenshot({
               path: path.join(reportDirectory, `${engine}-${width}-${theme}-charts.png`),

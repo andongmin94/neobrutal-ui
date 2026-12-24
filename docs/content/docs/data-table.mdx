@@ -4,7 +4,7 @@ description: "An editable TanStack Table recipe with filtering, sorting, selecti
 shadcnDocsLink: https://tanstack.com/table/latest/docs/introduction
 ---
 
-This is an installable recipe with sample payment data, not a generic table component accepting arbitrary data and columns. Copy it, define your row type and columns, then connect application data. Use [Table](/docs/table) for a simple semantic table without state management.
+This TanStack Table recipe accepts payment records and includes sample data. Adapt the row type and columns in the installed file for other schemas. Use [Table](/docs/table) for a simple semantic table without state management.
 
 The row menu copies the payment ID and reports success or failure beside that row. If clipboard access is unavailable, the message displays the ID for manual copying. Customer navigation and payment-detail screens are application responsibilities, not inactive menu entries in this recipe.
 
@@ -33,18 +33,18 @@ Install [Button](/docs/button), [Checkbox](/docs/checkbox), [Dropdown Menu](/doc
 import DataTable from "@/components/ui/data-table";
 
 export default function PaymentsExample() {
-  return <DataTable />;
+  return <DataTable data={[{ id: "p1", amount: 45, status: "success", email: "alex@example.com" }]} />;
 }
 ```
 
-The default export initially renders the bundled example. Replace its `data` and `columns` definitions in the installed file; do not pass unsupported `data` or `columns` props to this export.
+Give each payment a stable ID to preserve selection across filtering and sorting. Omit `data` to see the sample, or pass an empty array to show the empty state.
 
 ## API reference
 
 | Recipe part | Purpose | Initial behavior |
 | --- | --- | --- |
-| `DataTable` | Default exported component without generic props | Sample payments |
-| `data` / `columns` | Row model and column definitions in source | Payment schema |
+| `data?: Payment[]` | Payment rows supplied by the application | Sample payments |
+| `columns` | Column definitions in the installed file | Payment schema |
 | `sorting` / `columnFilters` | Client sorting and filtering | Empty state |
 | `rowSelection` / `columnVisibility` | Selected and hidden rows/columns | Empty state |
 | `useTable` / `features` | Native TanStack state and explicitly registered features | Configured locally |

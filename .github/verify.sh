@@ -19,11 +19,12 @@ case "$1" in
     npm run typecheck:site
     npm run build:site
     npm run check:budget
-    node --test scripts/release.test.mjs
+    node --test scripts/release.test.mjs scripts/font-budget.test.mjs scripts/verify-deployment.test.mjs
     npm test
     ;;
   core|browser)
     cd docs
+    if [[ "$1" == core ]]; then WRANGLER_SEND_METRICS=false npm run test:cloudflare; fi
     bash ../.github/product.sh "$1"
     npx playwright test --config=scripts/review.config.mjs
     ;;

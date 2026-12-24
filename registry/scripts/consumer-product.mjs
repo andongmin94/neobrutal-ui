@@ -9,6 +9,8 @@ import {
 
 import { writeServerComponentPages } from "./verify-server-components.mjs";
 export const product = {
+  activity: (aliases) => 'import Activity from "' + aliases.ui + '/chart-release-activity";',
+  records: (aliases) => aliases.ui + "/data-table",
   style: "new-york",
   ui: (aliases) => aliases.ui,
   theme: "theme-red",
@@ -84,7 +86,9 @@ export const product = {
       await expect(recordsPane.locator("tbody tr")).toHaveCount(1);
       await recordsPane.getByLabel("Filter email records").fill("");
       await expect(recordsPane.locator("tbody tr")).toHaveCount(5);
-      for (const chart of await page.locator("[data-chart-recipe]").all()) {
+      for (const chart of await page
+        .locator('section[aria-label^="chart-"] [data-chart-recipe]')
+        .all()) {
         await expect(chart.locator(".recharts-surface")).toBeVisible();
         if ((await chart.locator("details").getAttribute("open")) === null) {
           await chart.locator("summary").click();

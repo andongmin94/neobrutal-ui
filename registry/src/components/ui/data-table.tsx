@@ -44,7 +44,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-const data: Payment[] = [
+const sample: Payment[] = [
   {
     id: "m5gr84i9",
     amount: 316,
@@ -216,10 +216,10 @@ export const columns: ColumnDef<typeof features, Payment>[] = [
   },
 ];
 
-export default function DataTableDemo() {
+export default function DataTableDemo({ data }: { data?: Payment[] }) {
   const table = useTable({
     features,
-    data,
+    data: data ?? sample,
     columns,
     getRowId: (payment) => payment.id,
   });
