@@ -43,9 +43,12 @@ export default function ChartBuildDuration({
     (row) => Number.isFinite(row.cold) && Number.isFinite(row.warm),
   );
   if (!data.length) return <p role="status">No build duration data.</p>;
+  const fractional = data.some((row) => !Number.isInteger(row.cold) || !Number.isInteger(row.warm));
+  const seconds = new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 });
   const coldTotal = data.reduce((total, row) => total + row.cold, 0);
   const warmTotal = data.reduce((total, row) => total + row.warm, 0);
-  const mean = (total: number) => `${(total / data.length).toFixed(1)} s`;
+  const mean = (total: number) =>
+    `${fractional ? seconds.format(total / data.length) : (total / data.length).toFixed(1)} s`;
   const ceiling = data.reduce(
     (max, row) => Math.max(max, row.cold, row.warm),
     Math.max(budget, supplied ? 1 : 300),
@@ -187,7 +190,7 @@ export default function ChartBuildDuration({
                   </th>
                   <td>{row.cold}</td>
                   <td>{row.warm}</td>
-                  <td>{row.cold - row.warm}</td>
+                  <td>{seconds.format(row.cold - row.warm)}</td>
                 </tr>
               ))}
             </tbody>

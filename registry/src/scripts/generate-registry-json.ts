@@ -133,6 +133,20 @@ const registry = {
   author: "andongmin94",
   items: [
     BASE_ITEM,
+    rewriteRegistryItem({
+      name: "use-form-reset",
+      type: "registry:hook",
+      title: "Form reset",
+      categories: ["form"],
+      description: "Restore uncontrolled form controls on native form reset.",
+      files: [
+        {
+          path: "src/hooks/use-form-reset.ts",
+          type: "registry:hook",
+          target: "@hooks/use-form-reset.ts",
+        },
+      ],
+    }),
     ...REGISTRY.map(rewriteRegistryItem),
     ...colors.map((color) => ({
       name: `theme-${color.name}`,

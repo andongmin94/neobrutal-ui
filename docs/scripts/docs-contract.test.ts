@@ -182,6 +182,7 @@ test("managed registry sources are byte-identical after synchronization", () => 
     ["src/lib/link-hub-data.ts", "../registry/src/lib/link-hub-data.ts"],
     ["src/lib/utils.ts", "../registry/src/lib/utils.ts"],
     ["src/hooks/use-mobile.ts", "../registry/src/hooks/use-mobile.ts"],
+    ["src/hooks/use-form-reset.ts", "../registry/src/hooks/use-form-reset.ts"],
   ] as const;
 
   for (const [docsPath, registryPath] of sharedFiles)

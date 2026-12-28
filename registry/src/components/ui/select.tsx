@@ -1,5 +1,7 @@
 "use client";
 
+import { useFormReset } from "@/hooks/use-form-reset";
+
 import { DirectionProvider, useDirection } from "@base-ui/react/direction-provider";
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import type * as React from "react";
@@ -30,7 +32,12 @@ type SelectContentProps = SelectPrimitive.Popup.Props &
   >;
 
 function Select({ dir, ...props }: SelectProps) {
-  const root = <SelectPrimitive.Root {...props} />;
+  const reset = useFormReset<HTMLInputElement>(
+    props.value !== undefined,
+    props.inputRef,
+    props.form,
+  );
+  const root = <SelectPrimitive.Root key={reset.key} {...props} inputRef={reset.ref} />;
 
   return dir === undefined ? root : <DirectionProvider direction={dir}>{root}</DirectionProvider>;
 }

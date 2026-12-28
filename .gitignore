@@ -11,6 +11,7 @@
 /docs/src/data/component-descriptions.json
 /docs/src/data/installation-dependencies.json
 /docs/src/hooks/use-mobile.ts
+/docs/src/hooks/use-form-reset.ts
 /docs/src/lib/blog-posts.ts
 /docs/src/lib/link-hub-data.ts
 /docs/src/lib/utils.ts

@@ -1,5 +1,7 @@
 "use client";
 
+import { useFormReset } from "@/hooks/use-form-reset";
+
 import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
 
 import { cn } from "@/lib/utils";
@@ -11,13 +13,20 @@ type SwitchProps = SwitchPrimitive.Root.Props & {
 function Switch({ className, nativeButton, render, size = "default", ...props }: SwitchProps) {
   const usesDefaultButton = render === undefined;
 
+  const reset = useFormReset<HTMLInputElement>(
+    props.checked !== undefined,
+    props.inputRef,
+    props.form,
+  );
   return (
     <SwitchPrimitive.Root
       data-slot="switch"
       data-size={size}
       nativeButton={nativeButton ?? usesDefaultButton}
       render={render ?? <button type="button" />}
+      key={reset.key}
       {...props}
+      inputRef={reset.ref}
       className={(state) =>
         cn(
           "peer group/switch relative inline-flex shrink-0 cursor-pointer items-center rounded-full border-2 border-border bg-secondary-background transition-colors outline-none focus-visible:ring-1 focus-visible:ring-ring data-[size=default]:h-6 data-[size=default]:w-12 data-[size=sm]:h-5 data-[size=sm]:w-10 data-checked:bg-main data-unchecked:bg-secondary-background data-disabled:cursor-not-allowed data-disabled:opacity-50",

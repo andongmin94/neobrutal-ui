@@ -223,6 +223,7 @@ export const columns: ColumnDef<typeof features, Payment>[] = [
 ];
 
 export default function DataTableDemo({ data }: { data?: Payment[] }) {
+  const searchField = React.useRef<HTMLInputElement>(null);
   const table = useTable({
     features,
     data: data ?? sample,
@@ -237,6 +238,7 @@ export default function DataTableDemo({ data }: { data?: Payment[] }) {
     <div className="w-full font-base text-foreground">
       <div className="flex flex-col items-stretch gap-3 py-4 sm:flex-row sm:items-center">
         <Input
+          ref={searchField}
           placeholder="Filter emails..."
           aria-label="Filter email records"
           value={(table.getColumn("email")?.getFilterValue() as string) ?? ""}
@@ -333,7 +335,10 @@ export default function DataTableDemo({ data }: { data?: Payment[] }) {
             size="sm"
             variant="ghost"
             disabled={!selected}
-            onClick={() => table.resetRowSelection()}
+            onClick={() => {
+              table.resetRowSelection();
+              searchField.current?.focus();
+            }}
           >
             Clear selection
           </Button>

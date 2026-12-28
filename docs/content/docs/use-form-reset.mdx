@@ -1,0 +1,16 @@
+---
+title: Form reset hook
+description: Restore uncontrolled inputs to their initial values when a form resets.
+---
+
+The shadcn CLI installs this hook with Checkbox, Input OTP, Radio Group, Select, Slider and Switch. If you copy the components manually, save the shared file once at **`hooks/use-form-reset.ts`**.
+
+<include cwd lang="ts">
+  ./src/hooks/use-form-reset.ts
+</include>
+
+## Reset behavior
+
+Use `defaultChecked` or `defaultValue` to set the initial state of an uncontrolled field. A reset button or `form.reset()` restores that state, including the value submitted with the form. Calling `event.preventDefault()` in `onReset` keeps the current values.
+
+When you pass `checked` or `value` to control the field, reset the corresponding state in your form's `onReset` handler.

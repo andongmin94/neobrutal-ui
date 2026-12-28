@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { ChevronLeftIcon, ChevronRightIcon, MoreHorizontalIcon } from "lucide-react";
 
 const paginationLinkClassName =
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-base border-2 border-border bg-main text-sm font-base text-main-foreground transition-all motion-reduce:transition-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50 aria-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0";
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-base border-2 border-border bg-main text-sm font-base text-main-foreground transition-all motion-reduce:transition-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0";
 
 const paginationLinkSizeClassNames = {
   default: "h-10 px-4 py-2",
@@ -47,9 +47,24 @@ type PaginationLinkProps = {
   size?: "default" | "sm" | "lg" | "icon";
 } & React.ComponentProps<"a">;
 
-function PaginationLink({ className, isActive, size = "icon", ...props }: PaginationLinkProps) {
+function PaginationLink({
+  className,
+  isActive,
+  size = "icon",
+  "aria-disabled": ariaDisabled,
+  href,
+  onClick,
+  tabIndex,
+  ...props
+}: PaginationLinkProps) {
+  const disabled = ariaDisabled === true || ariaDisabled === "true";
   return (
     <a
+      aria-disabled={ariaDisabled}
+      role={disabled ? "link" : undefined}
+      href={disabled ? undefined : href}
+      onClick={disabled ? undefined : onClick}
+      tabIndex={disabled ? -1 : tabIndex}
       data-slot="pagination-link"
       aria-current={isActive ? "page" : undefined}
       className={cn(

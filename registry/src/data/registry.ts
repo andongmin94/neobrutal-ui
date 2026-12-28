@@ -167,6 +167,7 @@ const UI = [
     description: "A control for toggling one or more independent selections.",
     categories: ["form", "selection"],
     type: "registry:ui",
+    registryDependencies: ["use-form-reset"],
     files: [
       {
         path: "src/components/ui/checkbox.tsx",
@@ -329,6 +330,7 @@ const UI = [
     description: "A segmented input for one-time passwords and verification codes.",
     categories: ["form", "input", "authentication"],
     type: "registry:ui",
+    registryDependencies: ["use-form-reset"],
     dependencies: ["input-otp"],
     files: [
       {
@@ -435,6 +437,7 @@ const UI = [
     description: "A set of mutually exclusive options for selecting one value.",
     categories: ["form", "selection"],
     type: "registry:ui",
+    registryDependencies: ["use-form-reset"],
     files: [
       {
         path: "src/components/ui/radio-group.tsx",
@@ -475,6 +478,7 @@ const UI = [
     description: "A dropdown control for choosing one value from a list.",
     categories: ["form", "selection"],
     type: "registry:ui",
+    registryDependencies: ["use-form-reset"],
     files: [
       {
         path: "src/components/ui/select.tsx",
@@ -535,6 +539,7 @@ const UI = [
     description: "A draggable control for selecting a value or range.",
     categories: ["form", "input"],
     type: "registry:ui",
+    registryDependencies: ["use-form-reset"],
     files: [{ path: "src/components/ui/slider.tsx", type: "registry:ui" }],
   },
   {
@@ -552,6 +557,7 @@ const UI = [
     description: "A binary control for turning a setting on or off.",
     categories: ["form", "selection"],
     type: "registry:ui",
+    registryDependencies: ["use-form-reset"],
     files: [{ path: "src/components/ui/switch.tsx", type: "registry:ui" }],
   },
   {

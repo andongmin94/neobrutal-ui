@@ -30,10 +30,10 @@ const sharedFiles = [
     source: path.join(process.cwd(), "src", "lib", "utils.ts"),
     target: path.join(docsSourceDir, "lib", "utils.ts"),
   },
-  {
-    source: path.join(process.cwd(), "src", "hooks", "use-mobile.ts"),
-    target: path.join(docsSourceDir, "hooks", "use-mobile.ts"),
-  },
+  ...["use-mobile.ts", "use-form-reset.ts"].map((name) => ({
+    source: path.join(process.cwd(), "src", "hooks", name),
+    target: path.join(docsSourceDir, "hooks", name),
+  })),
   {
     source: path.join(process.cwd(), "src", "data", "colors.ts"),
     target: path.join(docsSourceDir, "data", "colors.ts"),

@@ -221,7 +221,8 @@ test("data table boundary buttons keep focus and empty results cannot be selecte
   if (!site.fullscreen) {
     await expect(select).toBeDisabled();
     await expect(demo).toContainText(/5 more selected outside|Selected across all pages: 5/);
-    await demo.getByRole("button", { name: "Clear selection", exact: true }).click();
+    await demo.getByRole("button", { name: "Clear selection", exact: true }).press("Enter");
+    await expect(filter).toBeFocused();
     await filter.clear();
     await expect(select).toBeEnabled();
     await expect(demo.locator("tbody").getByRole("checkbox").first()).not.toBeChecked();
@@ -394,3 +395,98 @@ test("blog search remains visible and returning from an article restores the arc
   await expect(articles).toHaveCount(1);
   await expect(selected).toHaveText(heading);
 });
+
+test("mobile sidebar stays closed after switching layouts", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const demo = await openComponent(page, "sidebar");
+  const toggle = demo.getByRole("button", { name: /toggle sidebar/i }).first();
+  const sheet = page.getByRole("dialog");
+  await toggle.click();
+  await expect(sheet).toBeVisible();
+  await page.setViewportSize({ width: 1240, height: 844 });
+  await expect(sheet).toHaveCount(0);
+  await expect(demo.locator('[data-slot="sidebar"]').first()).toBeVisible();
+  await toggle.focus();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(demo.locator('[data-slot="sidebar"]')).toHaveCount(0);
+  await expect(sheet).toHaveCount(0);
+  await expect(toggle).toBeVisible();
+  await toggle.press("Enter");
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+});
+
+if (templateEntry("analytics"))
+  test("resetting the report returns keyboard focus to the period", async ({ page }) => {
+    const demo = await openTemplate(page, "analytics");
+    const period = demo.getByRole("combobox", { name: "Reporting period" });
+    await period.selectOption("7");
+    const reset = demo.getByRole("button", { name: "Reset filters" });
+    await reset.press("Enter");
+    await expect(period).toHaveValue("14");
+    await expect(reset).toBeDisabled();
+    await expect(period).toBeFocused();
+  });
+
+if (manager)
+  test("clearing a records view returns focus to search", async ({ page }) => {
+    const demo = await openTemplate(page, "data-manager");
+    const search = demo.getByRole("searchbox");
+    if (site.fullscreen) {
+      const check = demo.getByRole("checkbox", { name: "Select page records" });
+      await check.press("Space");
+      await expect(check).toBeChecked();
+      await demo.getByRole("button", { name: "Clear selection" }).press("Enter");
+      await expect(check).not.toBeChecked();
+    } else {
+      await search.fill("campaign");
+      await demo.getByRole("button", { name: "Reset filters", exact: true }).press("Enter");
+      await expect(search).toHaveValue("");
+    }
+    await expect(search).toBeFocused();
+  });
+
+if (site.fullscreen) {
+  test("clearing a workstream returns focus to task search", async ({ page }) => {
+    const demo = await openTemplate(page, "dashboard");
+    await demo.getByRole("button", { name: /^Research / }).press("Enter");
+    await demo.getByRole("button", { name: "Clear workstream" }).press("Enter");
+    await expect(demo.getByRole("searchbox")).toBeFocused();
+  });
+
+  test("portfolio inquiry survives dismissal until canceled or sent", async ({ page }) => {
+    const demo = await openTemplate(page, "portfolio");
+    const show = demo.getByRole("button", { name: "Start a project" });
+    const dialog = page.getByRole("dialog");
+    const name = dialog.getByRole("textbox", { name: "Name", exact: true });
+    const email = dialog.getByRole("textbox", { name: "Email" });
+    const brief = dialog.getByRole("textbox", { name: "Project brief" });
+    const fill = async () => {
+      await name.fill("Mina");
+      await email.fill("mina@example.com");
+      await brief.fill("A new workspace");
+    };
+    await show.click();
+    await fill();
+    await page.keyboard.press("Escape");
+    await expect(show).toBeFocused();
+    await show.click();
+    await expect(name).toHaveValue("Mina");
+    await expect(email).toHaveValue("mina@example.com");
+    await expect(brief).toHaveValue("A new workspace");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toHaveCount(0);
+    await show.click();
+    await expect(brief).toHaveValue("");
+    await fill();
+    await dialog.getByRole("button", { name: "Send inquiry" }).click();
+    await expect(dialog.getByRole("status")).toContainText("Inquiry received");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await show.click();
+    await expect(name).toHaveValue("");
+    await expect(email).toHaveValue("");
+    await expect(brief).toHaveValue("");
+  });
+}

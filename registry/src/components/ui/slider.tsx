@@ -1,5 +1,7 @@
 "use client";
 
+import { useFormReset } from "@/hooks/use-form-reset";
+
 import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { Slider as SliderPrimitive } from "@base-ui/react/slider";
 
@@ -23,10 +25,12 @@ function Slider({
   value,
   ...props
 }: SliderProps) {
+  const reset = useFormReset<HTMLDivElement>(value !== undefined, props.ref, props.form);
   const initialValues = defaultValue ?? [min];
   const values = value ?? initialValues;
   const slider = (
     <SliderPrimitive.Root<number[]>
+      key={reset.key}
       data-slot="slider"
       className={(state) =>
         cn(
@@ -40,6 +44,7 @@ function Slider({
       orientation={orientation}
       thumbCollisionBehavior={thumbCollisionBehavior}
       {...props}
+      ref={reset.ref}
     >
       <SliderPrimitive.Control className="relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-[orientation=vertical]:h-full data-[orientation=vertical]:min-h-44 data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col">
         <SliderPrimitive.Track

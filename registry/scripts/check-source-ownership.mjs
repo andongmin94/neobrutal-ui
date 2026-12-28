@@ -8,6 +8,7 @@ const catalog = JSON.parse(fs.readFileSync(catalogPath, "utf8"));
 const managedDirectories = ["src/components/ui", "src/blocks/templates"];
 const managedFiles = new Set([
   "src/hooks/use-mobile.ts",
+  "src/hooks/use-form-reset.ts",
   "src/lib/blog-posts.ts",
   "src/lib/link-hub-data.ts",
 ]);
