@@ -27,26 +27,29 @@ Install [Chart](/docs/chart) and [Card](/docs/card), then create **`components/u
 ## Usage
 
 ```tsx
-import ChartDeliveryCapacity from "@/components/ui/chart-delivery-capacity";
+import ChartDeliveryCapacity, { type DeliveryCapacityPoint } from "@/components/ui/chart-delivery-capacity";
 
-export default function DeliveryReport() {
-  return <ChartDeliveryCapacity />;
+const data: DeliveryCapacityPoint[] = [
+  { sprint: "A", planned: 80, delivered: 72 },
+  { sprint: "B", planned: 70, delivered: 91 },
+];
+
+export default function Example() {
+  return <ChartDeliveryCapacity data={data} />;
 }
 ```
 
 ## API reference
 
-The component has no required props. Adapt the installed source rather than configuring an extra chart abstraction.
+Pass `data` to show all supplied rows. Omit it for the built-in example. An empty array shows an empty state.
 
-| Source / control | Purpose |
+| Prop | Purpose |
 | --- | --- |
-| `teams` | Paired planned and delivered counts for each sprint. |
-| `config` | Labels and shared-theme colors. |
-| Delivery team | Product or Platform sample data. |
-| Delivery view | Paired bars or signed delivered-minus-planned values. |
-| View delivery data | Exact values for the selected team. |
+| `data?: readonly DeliveryCapacityPoint[]` | Sprint labels and paired planned and delivered item counts. |
 
-The chart, summary, and table include sprints with both planned and delivered counts. The comparison view starts at zero. Variance uses a symmetric scale around zero. Update the fixed domains when replacing the sample data so both views contain the full range.
+Choose counts or variance for both your own data and the sample teams.
+
+The chart, summary, and table include sprints with both planned and delivered counts. The comparison view starts at zero. Variance uses a symmetric scale around zero. The scale adapts to supplied measurements.
 
 ## Accessibility
 

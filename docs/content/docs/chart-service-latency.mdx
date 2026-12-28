@@ -30,27 +30,30 @@ Create **`components/ui/chart-service-latency.tsx`**:
 ## Usage
 
 ```tsx
-import ChartServiceLatency from "@/components/ui/chart-service-latency";
+import ChartServiceLatency, { type ServiceLatencyPoint } from "@/components/ui/chart-service-latency";
+
+const data: ServiceLatencyPoint[] = [
+  { day: "Mon", p50: 90, p95: 250 },
+  { day: "Tue", p50: 105, p95: 370 },
+];
 
 export default function Example() {
-  return <ChartServiceLatency />;
+  return <ChartServiceLatency data={data} />;
 }
 ```
 
 ## API reference
 
-The default export is an editable recipe with no required props. It includes illustrative data,
-not a live data connection. Edit the following constants in the installed source to adapt it.
+Pass `data` to show all supplied rows. Omit it for the built-in example. An empty array shows an empty state.
 
-| Source setting | Meaning |
-| --- | --- |
-| `samples` | Seven daily `[p50, p95]` pairs per service, measured in milliseconds. |
-| `days` | Labels matching the sample order. |
-| `budget` | The daily p95 threshold, initially 300 milliseconds. |
-| `service` | Initially selected service. |
-| `config` | Series labels, shared colors, and the contrasting p95 color. |
+| Prop | Purpose | Default |
+| --- | --- | --- |
+| `data` | `readonly ServiceLatencyPoint[]`. Daily p50 and p95 measurements in milliseconds, oldest day first. | Sample data |
+| `budgetMs` | Daily p95 threshold in milliseconds. | `300` |
 
-The summary reports the worst daily p95 across days with both measurements. A dash means no complete pair is available. A day is over budget only when p95 is strictly greater than the threshold. When changing the budget or data range, update the displayed budget labels and Y-axis domain together.
+The service selector is available for the sample. The plot includes the specified budget.
+
+The summary reports the worst daily p95 across days with both measurements. A day is over budget only when p95 is strictly greater than the threshold.
 
 ## Accessibility
 

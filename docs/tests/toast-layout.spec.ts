@@ -1,5 +1,25 @@
 import { expect, test } from "@playwright/test";
 
+test("toast actions update and restore the preview state", async ({ page }) => {
+  await page.goto("/docs/sonner");
+  for (const [example, trigger, action, before, after] of [
+    ["action", "Archive draft", "Undo", "Draft archived", "Draft available"],
+    ["cancel", "Schedule reminder", "Cancel", "Reminder scheduled", "Reminder canceled"],
+  ]) {
+    const host = page.locator(`#${example} + .component-preview [data-react-host]`);
+    await host.scrollIntoViewIfNeeded();
+    const button = host.getByRole("button", { name: trigger, exact: true });
+    await button.click();
+    const output = button.locator("..").getByRole("status");
+    await expect(output).toHaveText(before);
+    await page
+      .locator("[data-sonner-toast]")
+      .getByRole("button", { name: action, exact: true })
+      .click();
+    await expect(output).toHaveText(after);
+  }
+});
+
 test("promise toast aligns its loading icon in reduced motion", async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/docs/sonner");

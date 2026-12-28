@@ -13,28 +13,44 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart";
 
-// Timing keys must not collide with SVG attributes such as transform.
 const traces = {
-  Local: { resolveMs: 120, downloadMs: 840, transformMs: 210, writeMs: 90 },
-  CI: { resolveMs: 180, downloadMs: 1480, transformMs: 240, writeMs: 110 },
+  Local: [120, 840, 210, 90],
+  CI: [180, 1480, 240, 110],
 };
-const stages = ["resolveMs", "downloadMs", "transformMs", "writeMs"] as const;
-const config = {
-  resolveMs: { label: "Resolve", color: "var(--chart-1)" },
-  downloadMs: { label: "Download", color: "var(--chart-2)" },
-  transformMs: { label: "Transform", color: "var(--chart-3)" },
-  writeMs: { label: "Write", color: "var(--chart-4)" },
-} satisfies ChartConfig;
+const labels = ["Resolve", "Download", "Transform", "Write"];
 
-export default function ChartInstallDiagnostics() {
+export type InstallDiagnosticsPoint = { stage: string; durationMs: number };
+
+export default function ChartInstallDiagnostics({
+  data: supplied,
+}: {
+  data?: readonly InstallDiagnosticsPoint[];
+}) {
   const [profile, setProfile] = useState<keyof typeof traces>("Local");
   const [unit, setUnit] = useState("ms");
-  const trace = traces[profile];
-  const total = stages.reduce((sum, key) => sum + trace[key], 0);
-  const largest = stages.reduce((key, next) => (trace[next] > trace[key] ? next : key));
+  const stages = (
+    supplied ?? labels.map((stage, index) => ({ stage, durationMs: traces[profile][index] }))
+  )
+    .filter((row) => Number.isFinite(row.durationMs) && row.durationMs >= 0)
+    .map((row, index) => ({ ...row, key: `step${index}` }));
+  if (!stages.length) return <p role="status">No installation data.</p>;
+  // Keep caller-supplied labels out of SVG attributes and CSS identifiers.
+  const config: ChartConfig = Object.fromEntries(
+    stages.map(({ key, stage }, index) => [
+      key,
+      { label: stage, color: `var(--chart-${(index % 5) + 1})` },
+    ]),
+  );
+  const total = stages.reduce((sum, row) => sum + row.durationMs, 0);
+  const largest = stages.reduce((best, row) => (row.durationMs > best.durationMs ? row : best));
   const formatDuration = (milliseconds: number) =>
     unit === "ms" ? `${milliseconds} ms` : `${(milliseconds / 1000).toFixed(2)} s`;
-  const data = [{ profile, ...trace }];
+  const data = [
+    {
+      profile: supplied ? "Trace" : profile,
+      ...Object.fromEntries(stages.map(({ key, durationMs }) => [key, durationMs])),
+    },
+  ];
 
   return (
     <Card className="min-w-0 [overflow-wrap:anywhere]" data-chart-recipe="diagnostics">
@@ -46,17 +62,19 @@ export default function ChartInstallDiagnostics() {
           <h3>Installation trace</h3>
         </CardTitle>
         <CardDescription>
-          A sample sequential installation split into four stages. Not live CLI telemetry.
+          Elapsed time and share of the sequential installation for each stage.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid min-w-0 gap-6">
         <div className="flex flex-wrap gap-4">
-          <ChartSelect
-            label="Install environment"
-            value={profile}
-            onValueChange={(value) => setProfile(value as keyof typeof traces)}
-            options={Object.keys(traces).map((value) => ({ value, label: value }))}
-          />
+          {supplied === undefined && (
+            <ChartSelect
+              label="Install environment"
+              value={profile}
+              onValueChange={(value) => setProfile(value as keyof typeof traces)}
+              options={Object.keys(traces).map((value) => ({ value, label: value }))}
+            />
+          )}
           <ChartSelect
             label="Duration unit"
             value={unit}
@@ -70,8 +88,8 @@ export default function ChartInstallDiagnostics() {
         <dl className="grid gap-4 border-y-2 border-border py-4 sm:grid-cols-3" aria-live="polite">
           {[
             ["Total duration", formatDuration(total)],
-            ["Longest stage", total ? config[largest].label : "—"],
-            ["Longest-stage share", formatChartShare(trace[largest], total)],
+            ["Longest stage", total ? largest.stage : "—"],
+            ["Longest-stage share", formatChartShare(largest.durationMs, total)],
           ].map(([label, value]) => (
             <div key={label}>
               <dt className="text-xs">{label}</dt>
@@ -90,7 +108,7 @@ export default function ChartInstallDiagnostics() {
               <CartesianGrid horizontal={false} />
               <XAxis
                 type="number"
-                domain={[0, 2200]}
+                domain={[0, supplied ? "auto" : 2200]}
                 tickLine={false}
                 axisLine={false}
                 tickFormatter={(value) => formatDuration(Number(value))}
@@ -112,7 +130,7 @@ export default function ChartInstallDiagnostics() {
                   />
                 }
               />
-              {stages.map((key) => (
+              {stages.map(({ key }) => (
                 <Bar
                   key={key}
                   dataKey={key}
@@ -127,20 +145,20 @@ export default function ChartInstallDiagnostics() {
             </BarChart>
           </ChartContainer>
           <figcaption className="mt-3 text-xs leading-5">
-            Left to right: {stages.map((stage) => config[stage].label).join(", ")}. These sequential
-            stages add up to the total; parallel work cannot be interpreted this way.
+            Left to right: {stages.map((row) => row.stage).join(", ")}. These sequential stages add
+            up to the total; parallel work cannot be interpreted this way.
           </figcaption>
         </figure>
         <output className="border-l-4 border-main pl-3 text-sm leading-6">
           {total
-            ? `${config[largest].label} takes ${formatDuration(trace[largest])} of ${formatDuration(total)}. Unit changes only affect formatting, not the underlying measurements.`
+            ? `${largest.stage} takes ${formatDuration(largest.durationMs)} of ${formatDuration(total)}. Unit changes only affect formatting, not the underlying measurements.`
             : "No elapsed time was recorded for these stages."}
         </output>
         <details className="min-w-0 border-t-2 border-border pt-4">
           <summary className="cursor-pointer text-sm font-heading">View installation data</summary>
           <table className="mt-3 w-full text-left text-xs tabular-nums">
             <caption className="pb-3 text-left">
-              {profile} trace. All durations displayed in{" "}
+              {!supplied && `${profile} trace. `}All durations displayed in{" "}
               {unit === "ms" ? "milliseconds" : "seconds"}.
             </caption>
             <thead>
@@ -153,13 +171,13 @@ export default function ChartInstallDiagnostics() {
               </tr>
             </thead>
             <tbody>
-              {stages.map((key) => (
+              {stages.map(({ key, stage, durationMs }) => (
                 <tr key={key}>
                   <th scope="row" className="py-3 pr-2">
-                    {config[key].label}
+                    {stage}
                   </th>
-                  <td>{formatDuration(trace[key])}</td>
-                  <td>{formatChartShare(trace[key], total)}</td>
+                  <td>{formatDuration(durationMs)}</td>
+                  <td>{formatChartShare(durationMs, total)}</td>
                 </tr>
               ))}
             </tbody>

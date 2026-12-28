@@ -33,24 +33,34 @@ const config = {
 } satisfies ChartConfig;
 const signed = (value: number) => `${value > 0 ? "+" : ""}${value}`;
 
-export default function ChartDeliveryCapacity() {
+export type DeliveryCapacityPoint = { sprint: string; planned: number; delivered: number };
+
+export default function ChartDeliveryCapacity({
+  data: supplied,
+}: {
+  data?: readonly DeliveryCapacityPoint[];
+}) {
   const [team, setTeam] = useState<keyof typeof teams>("Product");
   const [view, setView] = useState("compare");
-  const data = teams[team]
-    .map(([planned, delivered], index) => ({
+  const data = (
+    supplied ??
+    teams[team].map(([planned, delivered], index) => ({
       sprint: `S${index + 1}`,
       planned,
       delivered,
-      variance: delivered - planned,
     }))
-    .filter((row) => Number.isFinite(row.planned) && Number.isFinite(row.delivered));
+  )
+    .filter((row) => Number.isFinite(row.planned) && Number.isFinite(row.delivered))
+    .map((row) => ({ ...row, variance: row.delivered - row.planned }));
+  const extent = data.reduce((max, row) => Math.max(max, Math.abs(row.variance)), supplied ? 1 : 8);
+  if (!data.length) return <p role="status">No delivery data.</p>;
   const planned = data.reduce((total, row) => total + row.planned, 0);
   const delivered = data.reduce((total, row) => total + row.delivered, 0);
   const metPlan = data.filter((row) => row.variance >= 0).length;
   const variance = view === "variance";
 
   return (
-    <Card className="min-w-0" data-chart-recipe="capacity">
+    <Card className="min-w-0 [overflow-wrap:anywhere]" data-chart-recipe="capacity">
       <CardHeader>
         <p className="font-mono text-xs uppercase tracking-widest">
           Delivery / Compare against a plan
@@ -58,18 +68,18 @@ export default function ChartDeliveryCapacity() {
         <CardTitle>
           <h3>Delivery capacity</h3>
         </CardTitle>
-        <CardDescription>
-          Planned and completed work in illustrative item counts. Not a team productivity score.
-        </CardDescription>
+        <CardDescription>Compare item counts planned and delivered in each sprint.</CardDescription>
       </CardHeader>
       <CardContent className="grid min-w-0 gap-6">
         <div className="flex flex-wrap gap-4">
-          <ChartSelect
-            label="Delivery team"
-            value={team}
-            onValueChange={(value) => setTeam(value as keyof typeof teams)}
-            options={Object.keys(teams).map((value) => ({ value, label: value }))}
-          />
+          {supplied === undefined && (
+            <ChartSelect
+              label="Delivery team"
+              value={team}
+              onValueChange={(value) => setTeam(value as keyof typeof teams)}
+              options={Object.keys(teams).map((value) => ({ value, label: value }))}
+            />
+          )}
           <ChartSelect
             label="Delivery view"
             value={view}
@@ -110,7 +120,7 @@ export default function ChartDeliveryCapacity() {
               <XAxis dataKey="sprint" tickLine={false} axisLine={false} tickMargin={10} />
               <YAxis
                 width={40}
-                domain={variance ? [-8, 8] : [0, 48]}
+                domain={variance ? [-extent, extent] : [0, supplied ? "auto" : 48]}
                 tickLine={false}
                 axisLine={false}
                 allowDecimals={false}
@@ -171,7 +181,8 @@ export default function ChartDeliveryCapacity() {
           <summary className="cursor-pointer text-sm font-heading">View delivery data</summary>
           <table className="mt-3 w-full text-left text-xs tabular-nums">
             <caption className="pb-3 text-left">
-              {team}. Item counts for {data.length} sprints with both measurements.
+              {!supplied && `${team}. `}Item counts for {data.length} sprints with both
+              measurements.
             </caption>
             <thead>
               <tr>

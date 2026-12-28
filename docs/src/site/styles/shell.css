@@ -609,6 +609,7 @@
 }
 
 .search-dialog__empty {
+  overflow-wrap: anywhere;
   padding: 42px 18px;
   color: var(--foreground-muted);
   text-align: center;

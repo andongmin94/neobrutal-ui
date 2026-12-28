@@ -49,6 +49,7 @@ function Carousel({
   className,
   children,
   onKeyDown,
+  onKeyDownCapture,
   ...props
 }: React.ComponentProps<"div"> & CarouselProps) {
   const [carouselRef, api] = useEmblaCarousel(
@@ -133,6 +134,13 @@ function Carousel({
       }}
     >
       <div
+        onKeyDownCapture={(event) => {
+          onKeyDownCapture?.(event);
+          // Base UI prevents non-Tab keys on focusable disabled buttons before they bubble.
+          if ((event.target as HTMLElement).getAttribute("aria-disabled") === "true") {
+            handleKeyDown(event);
+          }
+        }}
         onKeyDown={(event) => {
           onKeyDown?.(event);
           handleKeyDown(event);
@@ -197,7 +205,7 @@ function CarouselPrevious({
       size={size}
       className={(state) =>
         cn(
-          "absolute size-8 rounded-base",
+          "absolute size-8 rounded-base aria-disabled:pointer-events-none aria-disabled:opacity-50",
           orientation === "horizontal"
             ? "top-1/2 -start-12 -translate-y-1/2"
             : "-top-12 left-1/2 -translate-x-1/2 rotate-90",
@@ -205,6 +213,7 @@ function CarouselPrevious({
         )
       }
       disabled={disabled || !canScrollPrev}
+      focusableWhenDisabled={!disabled}
       {...props}
       onClick={
         mergeProps<"button">(
@@ -240,7 +249,7 @@ function CarouselNext({
       size={size}
       className={(state) =>
         cn(
-          "absolute h-8 w-8 rounded-base",
+          "absolute h-8 w-8 rounded-base aria-disabled:pointer-events-none aria-disabled:opacity-50",
           orientation === "horizontal"
             ? "-end-12 top-1/2 -translate-y-1/2"
             : "-bottom-12 left-1/2 -translate-x-1/2 rotate-90",
@@ -248,6 +257,7 @@ function CarouselNext({
         )
       }
       disabled={disabled || !canScrollNext}
+      focusableWhenDisabled={!disabled}
       {...props}
       onClick={
         mergeProps<"button">(

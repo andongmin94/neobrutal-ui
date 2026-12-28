@@ -30,41 +30,49 @@ const config = {
 const money = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
-  maximumFractionDigits: 0,
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
 });
 
-export default function Component() {
+export type RevenueTargetPoint = { week: string; revenue: number; target: number };
+
+export default function ChartRevenueTarget({
+  data: supplied,
+}: {
+  data?: readonly RevenueTargetPoint[];
+}) {
   const [range, setRange] = useState("4");
-  const data = weeks
-    .slice(-Number(range))
-    .filter((row) => Number.isFinite(row.revenue) && Number.isFinite(row.target));
+  const data = (supplied ?? weeks.slice(-Number(range))).filter(
+    (row) => Number.isFinite(row.revenue) && Number.isFinite(row.target),
+  );
+  if (!data.length) return <p role="status">No revenue data.</p>;
   const revenue = data.reduce((total, row) => total + row.revenue, 0);
   const target = data.reduce((total, row) => total + row.target, 0);
   const gap = revenue - target;
   const belowTarget = data.filter((row) => row.revenue < row.target).length;
 
   return (
-    <Card className="h-full min-w-0" data-chart-recipe="revenue">
+    <Card className="h-full min-w-0 [overflow-wrap:anywhere]" data-chart-recipe="revenue">
       <CardHeader>
         <p className="font-mono text-xs uppercase tracking-widest">01 / Plan and compare</p>
         <CardTitle>
           <h3>Revenue vs target</h3>
         </CardTitle>
-        <CardDescription>
-          Weekly revenue against an explicit plan. Sample data in USD.
-        </CardDescription>
+        <CardDescription>Weekly revenue and target amounts in USD.</CardDescription>
       </CardHeader>
       <CardContent className="grid min-w-0 gap-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <ChartSelect
-            label="Revenue period"
-            value={range}
-            onValueChange={setRange}
-            options={[
-              { value: "4", label: "Last 4 weeks" },
-              { value: "8", label: "All 8 weeks" },
-            ]}
-          />
+          {supplied === undefined && (
+            <ChartSelect
+              label="Revenue period"
+              value={range}
+              onValueChange={setRange}
+              options={[
+                { value: "4", label: "Last 4 weeks" },
+                { value: "8", label: "All 8 weeks" },
+              ]}
+            />
+          )}
           <p className="text-xs leading-5 text-foreground/75">
             Bars: revenue / dashed line: target
           </p>

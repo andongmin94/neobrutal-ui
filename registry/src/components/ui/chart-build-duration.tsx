@@ -20,7 +20,6 @@ const builds = [
   { build: "B5", cold: 204, warm: 96 },
   { build: "B6", cold: 188, warm: 93 },
 ];
-const budget = 220;
 const config = {
   cold: { label: "Cold build", color: "var(--foreground)" },
   warm: {
@@ -29,15 +28,28 @@ const config = {
   },
 } satisfies ChartConfig;
 
-export default function ChartBuildDuration() {
+export type BuildDurationPoint = { build: string; cold: number; warm: number };
+
+export default function ChartBuildDuration({
+  data: supplied,
+  budgetSeconds: budget = 220,
+}: {
+  data?: readonly BuildDurationPoint[];
+  budgetSeconds?: number;
+}) {
   const [range, setRange] = useState("6");
   const [series, setSeries] = useState("both");
-  const data = builds
-    .slice(-Number(range))
-    .filter((row) => Number.isFinite(row.cold) && Number.isFinite(row.warm));
+  const data = (supplied ?? builds.slice(-Number(range))).filter(
+    (row) => Number.isFinite(row.cold) && Number.isFinite(row.warm),
+  );
+  if (!data.length) return <p role="status">No build duration data.</p>;
   const coldTotal = data.reduce((total, row) => total + row.cold, 0);
   const warmTotal = data.reduce((total, row) => total + row.warm, 0);
-  const mean = (total: number) => (data.length ? `${(total / data.length).toFixed(1)} s` : "—");
+  const mean = (total: number) => `${(total / data.length).toFixed(1)} s`;
+  const ceiling = data.reduce(
+    (max, row) => Math.max(max, row.cold, row.warm),
+    Math.max(budget, supplied ? 1 : 300),
+  );
   const breaches = data.filter((row) => row.cold > budget).length;
 
   return (
@@ -50,20 +62,22 @@ export default function ChartBuildDuration() {
           <h3>Build duration</h3>
         </CardTitle>
         <CardDescription>
-          Paired cold and cached runs in seconds. Illustrative measurements of the same builds.
+          Paired cold and cached runs in seconds. Each pair measures the same build.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid min-w-0 gap-6">
         <div className="flex flex-wrap gap-4">
-          <ChartSelect
-            label="Build period"
-            value={range}
-            onValueChange={setRange}
-            options={[
-              { value: "6", label: "All 6 builds" },
-              { value: "3", label: "Latest 3 builds" },
-            ]}
-          />
+          {supplied === undefined && (
+            <ChartSelect
+              label="Build period"
+              value={range}
+              onValueChange={setRange}
+              options={[
+                { value: "6", label: "All 6 builds" },
+                { value: "3", label: "Latest 3 builds" },
+              ]}
+            />
+          )}
           <ChartSelect
             label="Visible build series"
             value={series}
@@ -98,12 +112,17 @@ export default function ChartBuildDuration() {
               <XAxis dataKey="build" tickLine={false} axisLine={false} tickMargin={10} />
               <YAxis
                 width={48}
-                domain={[0, 300]}
+                domain={[0, ceiling]}
                 tickLine={false}
                 axisLine={false}
                 tickFormatter={(value) => `${value}s`}
               />
-              <ReferenceLine y={budget} stroke="var(--foreground)" strokeDasharray="2 5" />
+              <ReferenceLine
+                ifOverflow="extendDomain"
+                y={budget}
+                stroke="var(--foreground)"
+                strokeDasharray="2 5"
+              />
               <ChartTooltip
                 content={
                   <ChartTooltipContent
@@ -137,14 +156,13 @@ export default function ChartBuildDuration() {
             </LineChart>
           </ChartContainer>
           <figcaption className="mt-3 text-xs leading-5">
-            Solid / filled dots: cold. Dashed / open dots: cached. Dotted horizontal line: 220 s
-            cold-run budget.
+            Solid / filled dots: cold. Dashed / open dots: cached. Dotted horizontal line: {budget}{" "}
+            s cold-run budget.
           </figcaption>
         </figure>
         <output className="border-l-4 border-main pl-3 text-sm leading-6">
-          {data.length
-            ? `${breaches} of ${data.length} cold runs exceeded budget. Summaries and the table compare both runs even when a plotted series is hidden.`
-            : "No paired build times available for this period."}
+          {breaches} of {data.length} cold runs exceeded budget. Summaries and the table compare
+          both runs even when a plotted series is hidden.
         </output>
         <details className="min-w-0 border-t-2 border-border pt-4">
           <summary className="cursor-pointer text-sm font-heading">View build data</summary>

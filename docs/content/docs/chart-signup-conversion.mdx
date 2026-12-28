@@ -30,26 +30,29 @@ Create **`components/ui/chart-signup-conversion.tsx`**:
 ## Usage
 
 ```tsx
-import ChartSignupConversion from "@/components/ui/chart-signup-conversion";
+import ChartSignupConversion, { type SignupConversionPoint } from "@/components/ui/chart-signup-conversion";
+
+const data: SignupConversionPoint[] = [
+  { stage: "Started", people: 240 },
+  { stage: "Verified", people: 186 },
+];
 
 export default function Example() {
-  return <ChartSignupConversion />;
+  return <ChartSignupConversion data={data} />;
 }
 ```
 
 ## API reference
 
-The default export is an editable recipe with no required props. It includes illustrative data,
-not a live data connection. Edit the following constants in the installed source to adapt it.
+Pass `data` to show all supplied rows. Omit it for the built-in example. An empty array shows an empty state.
 
-| Source setting | Meaning |
+| Prop | Purpose |
 | --- | --- |
-| `cohorts` | Four ordered counts per acquisition cohort. Counts represent people, not repeated events. |
-| `stages` | Labels in the same order as the counts. |
-| `cohort` | Initially selected acquisition cohort. |
-| `config` | The series label and shared theme color. |
+| `data?: readonly SignupConversionPoint[]` | Funnel stages in order with the number of people remaining at each stage. |
 
-Use one cohort for all stages. Visit-to-paid conversion uses the first stage as its denominator. Step conversion uses the preceding stage. A drop from a positive count to zero shows 0.0%. A dash means there was no previous stage or its count was zero.
+Use Up and Down to follow the stages in order. The cohort selector is available for the sample.
+
+Use one cohort for all stages. Overall conversion uses the first stage as its denominator. Step conversion uses the preceding stage. A drop from a positive count to zero shows 0.0%. A dash means there was no previous stage or its count was zero.
 
 ## Accessibility
 

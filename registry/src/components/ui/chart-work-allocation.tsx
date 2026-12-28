@@ -17,21 +17,33 @@ const periods = {
   Current: [48, 72, 36, 24],
   Next: [36, 90, 54, 30],
 } as const;
-const workstreams = ["Design", "Build", "Test", "Operations"];
+const sampleLabels = ["Design", "Build", "Test", "Operations"];
 const config = {
   hours: { label: "Hours" },
 } satisfies ChartConfig;
 
-export default function ChartWorkAllocation() {
+export type WorkAllocationPoint = { work: string; hours: number };
+
+export default function ChartWorkAllocation({
+  data: supplied,
+}: {
+  data?: readonly WorkAllocationPoint[];
+}) {
   const [period, setPeriod] = useState<keyof typeof periods>("Current");
-  const [selected, setSelected] = useState(workstreams[0]);
-  const data = workstreams.map((work, index) => ({
-    work,
-    hours: periods[period][index],
-    fill: `var(--chart-${index + 1})`,
-  }));
+  const [choice, setSelected] = useState<string>();
+  const rows =
+    supplied ?? sampleLabels.map((work, index) => ({ work, hours: periods[period][index] }));
+  const data = rows
+    .filter((row) => Number.isFinite(row.hours) && row.hours >= 0)
+    .map((row, index) => ({
+      ...row,
+      fill: `var(--chart-${(index % 5) + 1})`,
+    }));
+  if (!data.length) return <p role="status">No work allocation data.</p>;
+  const workstreams = data.map((row) => row.work);
   const total = data.reduce((sum, row) => sum + row.hours, 0);
-  const selectedRow = data.find((row) => row.work === selected)!;
+  const selectedRow = data.find((row) => row.work === choice) ?? data[0];
+  const selected = selectedRow.work;
 
   return (
     <Card className="min-w-0 [overflow-wrap:anywhere]" data-chart-recipe="allocation">
@@ -43,17 +55,19 @@ export default function ChartWorkAllocation() {
           <h3>Work allocation</h3>
         </CardTitle>
         <CardDescription>
-          Planned hours across four workstreams. Illustrative planning data, not tracked time.
+          Compare planned hours and each workstream’s share of the total.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid min-w-0 gap-6">
         <div className="flex flex-wrap gap-4">
-          <ChartSelect
-            label="Allocation period"
-            value={period}
-            onValueChange={(value) => setPeriod(value as keyof typeof periods)}
-            options={Object.keys(periods).map((value) => ({ value, label: value }))}
-          />
+          {supplied === undefined && (
+            <ChartSelect
+              label="Allocation period"
+              value={period}
+              onValueChange={(value) => setPeriod(value as keyof typeof periods)}
+              options={Object.keys(periods).map((value) => ({ value, label: value }))}
+            />
+          )}
           <ChartSelect
             label="Inspect workstream"
             value={selected}
@@ -119,7 +133,7 @@ export default function ChartWorkAllocation() {
           <summary className="cursor-pointer text-sm font-heading">View allocation data</summary>
           <table className="mt-3 w-full text-left text-xs tabular-nums">
             <caption className="pb-3 text-left">
-              {period} period. Shares use the total of all four workstreams.
+              {!supplied && `${period} period. `}Shares use the total of all workstreams.
             </caption>
             <thead>
               <tr>

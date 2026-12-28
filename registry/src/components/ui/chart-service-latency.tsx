@@ -33,7 +33,6 @@ const samples: Record<"API" | "Search", Array<[number, number]>> = {
   ],
 };
 const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const budget = 300;
 const config = {
   p50: { label: "p50", color: "var(--foreground)" },
   p95: {
@@ -43,13 +42,22 @@ const config = {
   },
 } satisfies ChartConfig;
 
-export default function Component() {
+export type ServiceLatencyPoint = { day: string; p50: number; p95: number };
+
+export default function ChartServiceLatency({
+  data: supplied,
+  budgetMs: budget = 300,
+}: {
+  data?: readonly ServiceLatencyPoint[];
+  budgetMs?: number;
+}) {
   const [service, setService] = useState<keyof typeof samples>("API");
-  const data = samples[service]
-    .map(([p50, p95], index) => ({ day: days[index], p50, p95 }))
-    .filter((row) => Number.isFinite(row.p50) && Number.isFinite(row.p95));
+  const data = (
+    supplied ?? samples[service].map(([p50, p95], index) => ({ day: days[index], p50, p95 }))
+  ).filter((row) => Number.isFinite(row.p50) && Number.isFinite(row.p95));
+  if (!data.length) return <p role="status">No latency data.</p>;
   const breaches = data.filter((row) => row.p95 > budget);
-  const worst = data.length ? Math.max(...data.map((row) => row.p95)) : null;
+  const worst = data.reduce((max, row) => Math.max(max, row.p95), 0);
 
   return (
     <Card className="h-full min-w-0 [overflow-wrap:anywhere]" data-chart-recipe="latency">
@@ -59,22 +67,22 @@ export default function Component() {
           <h3>Response-time budget</h3>
         </CardTitle>
         <CardDescription>
-          Daily p50 and p95 against a 300 ms p95 budget. Illustrative measurements.
+          Daily p50 and p95 against a {budget} ms p95 budget. Values are in milliseconds.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid min-w-0 gap-6">
-        <ChartSelect
-          label="Service"
-          value={service}
-          onValueChange={(value) => setService(value as keyof typeof samples)}
-          options={Object.keys(samples).map((value) => ({ value, label: value }))}
-        />
+        {supplied === undefined && (
+          <ChartSelect
+            label="Service"
+            value={service}
+            onValueChange={(value) => setService(value as keyof typeof samples)}
+            options={Object.keys(samples).map((value) => ({ value, label: value }))}
+          />
+        )}
         <dl className="grid grid-cols-2 gap-4 border-y-2 border-border py-4" aria-live="polite">
           <div>
             <dt className="text-xs text-foreground/75">Worst daily p95</dt>
-            <dd className="mt-1 text-2xl font-heading tabular-nums">
-              {worst === null ? "—" : `${worst} ms`}
-            </dd>
+            <dd className="mt-1 text-2xl font-heading tabular-nums">{worst} ms</dd>
           </div>
           <div>
             <dt className="text-xs text-foreground/75">Days over budget</dt>
@@ -92,8 +100,18 @@ export default function Component() {
             >
               <CartesianGrid vertical={false} />
               <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={10} />
-              <YAxis domain={[0, 600]} tickLine={false} axisLine={false} width={36} />
-              <ReferenceLine y={budget} stroke="var(--foreground)" strokeDasharray="3 4" />
+              <YAxis
+                domain={[0, supplied ? "auto" : 600]}
+                tickLine={false}
+                axisLine={false}
+                width={36}
+              />
+              <ReferenceLine
+                ifOverflow="extendDomain"
+                y={budget}
+                stroke="var(--foreground)"
+                strokeDasharray="3 4"
+              />
               <ChartTooltip
                 content={
                   <ChartTooltipContent formatter={(value, name) => `${name}: ${value} ms`} />
@@ -120,20 +138,19 @@ export default function Component() {
           </ChartContainer>
         </figure>
         <p className="text-xs leading-5 text-foreground/75">
-          Solid + dots: p95 / long dash: p50 / dotted horizontal line: 300 ms budget.
+          Solid + dots: p95 / long dash: p50 / dotted horizontal line: {budget} ms budget.
         </p>
         <output className="border-l-4 border-main pl-3 text-sm leading-6">
-          {!data.length
-            ? "No latency measurements for this service."
-            : breaches.length
-              ? `Daily p95 exceeded budget on ${breaches.map((row) => row.day).join(", ")}.`
-              : "Every daily p95 stayed within budget."}
+          {breaches.length
+            ? `Daily p95 exceeded budget on ${breaches.map((row) => row.day).join(", ")}.`
+            : "Every daily p95 stayed within budget."}
         </output>
         <details className="min-w-0 border-t-2 border-border pt-4">
           <summary className="cursor-pointer text-sm font-heading">View latency data</summary>
           <table className="mt-3 w-full text-left text-xs tabular-nums">
             <caption className="pb-3 text-left text-foreground/75">
-              {service}, milliseconds. Daily percentiles are not a pooled weekly percentile.
+              {!supplied && `${service}. `}Values in milliseconds. Daily percentiles are not a
+              pooled weekly percentile.
             </caption>
             <thead>
               <tr>

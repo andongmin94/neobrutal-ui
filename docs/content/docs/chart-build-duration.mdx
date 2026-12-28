@@ -27,26 +27,30 @@ Install [Chart](/docs/chart) and [Card](/docs/card), then create **`components/u
 ## Usage
 
 ```tsx
-import ChartBuildDuration from "@/components/ui/chart-build-duration";
+import ChartBuildDuration, { type BuildDurationPoint } from "@/components/ui/chart-build-duration";
 
-export default function BuildReport() {
-  return <ChartBuildDuration />;
+const data: BuildDurationPoint[] = [
+  { build: "v1", cold: 344, warm: 140 },
+  { build: "v2", cold: 203, warm: 92 },
+];
+
+export default function Example() {
+  return <ChartBuildDuration data={data} />;
 }
 ```
 
 ## API reference
 
-The recipe has no required props. Edit its installed data and presentation directly.
+Pass `data` to show all supplied rows. Omit it for the built-in example. An empty array shows an empty state.
 
-| Source / control | Purpose |
-| --- | --- |
-| `builds` | Paired cold/cached duration values in seconds. |
-| `budget` | Cold-run threshold, initially 220 seconds. |
-| Build period | All six builds or the latest three. |
-| Visible build series | Both, cold only, or cached only. |
-| View build data | Both paired values and cold-minus-cached time saved. |
+| Prop | Purpose | Default |
+| --- | --- | --- |
+| `data` | `readonly BuildDurationPoint[]`. Paired cold and cached build durations in seconds, oldest build first. | Sample data |
+| `budgetSeconds` | Cold build threshold in seconds. | `220` |
 
-The chart, table, and means use only builds with both timings in the selected period. A dash means no complete pair is available. The vertical scale remains fixed when hiding a series. Adjust its domain when introducing other measurements.
+The series selector changes the plot while both series remain in the summary.
+
+The chart, table, and means use only builds with both timings in the selected period. The vertical scale remains fixed when hiding a series.
 
 ## Accessibility
 

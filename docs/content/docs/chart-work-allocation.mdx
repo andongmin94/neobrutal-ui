@@ -27,27 +27,29 @@ Install [Chart](/docs/chart) and [Card](/docs/card), then create **`components/u
 ## Usage
 
 ```tsx
-import ChartWorkAllocation from "@/components/ui/chart-work-allocation";
+import ChartWorkAllocation, { type WorkAllocationPoint } from "@/components/ui/chart-work-allocation";
 
-export default function AllocationReport() {
-  return <ChartWorkAllocation />;
+const data: WorkAllocationPoint[] = [
+  { work: "Design", hours: 12 },
+  { work: "Build", hours: 28 },
+];
+
+export default function Example() {
+  return <ChartWorkAllocation data={data} />;
 }
 ```
 
 ## API reference
 
-This source-editable recipe requires no props.
+Pass `data` to show all supplied rows. Omit it for the built-in example. An empty array shows an empty state.
 
-| Source / control | Purpose |
+| Prop | Purpose |
 | --- | --- |
-| `periods` | Four nonnegative hour values per sample planning period. |
-| `workstreams` | The corresponding ordered category names. |
-| `config` | The hours label. Slice colors follow workstream order using the shared chart tokens. |
-| Allocation period | Switches all values and the denominator together. |
-| Inspect workstream | Changes the readout, not the total population. |
-| View allocation data | Hours and shares for all categories, including the selected one. |
+| `data?: readonly WorkAllocationPoint[]` | Unique workstream names and nonnegative planned hours. |
 
-Keep category order aligned with the data arrays. A period with zero planned hours shows a message in place of the donut and a dash for each share. Rounded shares may not sum to exactly 100%.
+The inspector changes the selected workstream while preserving the total.
+
+A period with zero planned hours shows a message in place of the donut and a dash for each share. Rounded shares may not sum to exactly 100%.
 
 ## Accessibility
 

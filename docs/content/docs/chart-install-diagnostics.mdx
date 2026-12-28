@@ -27,26 +27,29 @@ Install [Chart](/docs/chart) and [Card](/docs/card), then create **`components/u
 ## Usage
 
 ```tsx
-import ChartInstallDiagnostics from "@/components/ui/chart-install-diagnostics";
+import ChartInstallDiagnostics, { type InstallDiagnosticsPoint } from "@/components/ui/chart-install-diagnostics";
 
-export default function InstallationReport() {
-  return <ChartInstallDiagnostics />;
+const data: InstallDiagnosticsPoint[] = [
+  { stage: "Fetch", durationMs: 710 },
+  { stage: "Compile", durationMs: 1820 },
+];
+
+export default function Example() {
+  return <ChartInstallDiagnostics data={data} />;
 }
 ```
 
 ## API reference
 
-The recipe has no required props. Adapt the installed source to your own measurements.
+Pass `data` to show all supplied rows. Omit it for the built-in example. An empty array shows an empty state.
 
-| Source / control | Purpose |
+| Prop | Purpose |
 | --- | --- |
-| `traces` | Stage durations stored in milliseconds. |
-| `stages` | Resolve, download, transform, and write in execution order. |
-| Install environment | Selects the local or CI sample. |
-| Duration unit | Formats all durations as milliseconds or seconds. |
-| View installation data | Each stage's duration and share of the sequential total. |
+| `data?: readonly InstallDiagnosticsPoint[]` | Installation stages in execution order and nonnegative durations in milliseconds. |
 
-The total is the sum of sequential stages. Use this calculation only for stages that run in sequence. Adjust the fixed axis domain for other traces. If all durations are zero, the chart shows a dash for the longest stage and each share.
+Switch between milliseconds and seconds for either the example traces or your own stages.
+
+The total is the sum of sequential stages. Use this calculation only for stages that run in sequence. If all durations are zero, the chart shows a dash for the longest stage and each share.
 
 ## Accessibility
 

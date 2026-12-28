@@ -30,24 +30,27 @@ Create **`components/ui/chart-revenue-target.tsx`**:
 ## Usage
 
 ```tsx
-import ChartRevenueTarget from "@/components/ui/chart-revenue-target";
+import ChartRevenueTarget, { type RevenueTargetPoint } from "@/components/ui/chart-revenue-target";
+
+const data: RevenueTargetPoint[] = [
+  { week: "W1", revenue: 8600, target: 9000 },
+  { week: "W2", revenue: 9500, target: 9100 },
+];
 
 export default function Example() {
-  return <ChartRevenueTarget />;
+  return <ChartRevenueTarget data={data} />;
 }
 ```
 
 ## API reference
 
-The default export is an editable recipe with no required props. It includes illustrative data,
-not a live data connection. Edit the following constants in the installed source to adapt it.
+Pass `data` to show all supplied rows. Omit it for the built-in example. An empty array shows an empty state.
 
-| Source setting | Meaning |
+| Prop | Purpose |
 | --- | --- |
-| `weeks` | Ordered rows containing `week`, `revenue`, and `target`. Amounts are USD. |
-| `range` | Initial period: `"4"` for the last four weeks or `"8"` for all weeks. |
-| `money` | Currency formatter shared by summaries, tooltip, and table. |
-| `config` | Series labels and shared theme colors. |
+| `data?: readonly RevenueTargetPoint[]` | Weekly revenue and targets in USD, oldest week first. |
+
+The example period selector appears only for built-in weeks.
 
 The chart, summary, and table use weeks with both revenue and target amounts. Achievement is total revenue divided by total target. The percentage appears only for a positive total target. Variance is revenue minus target.
 

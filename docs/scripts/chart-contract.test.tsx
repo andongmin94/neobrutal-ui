@@ -10,6 +10,13 @@ import {
   ChartTooltipContent,
   formatChartShare,
 } from "../src/components/ui/chart";
+import ChartRevenueTarget from "../src/components/ui/chart-revenue-target";
+import ChartSignupConversion from "../src/components/ui/chart-signup-conversion";
+import ChartServiceLatency from "../src/components/ui/chart-service-latency";
+import ChartDeliveryCapacity from "../src/components/ui/chart-delivery-capacity";
+import ChartBuildDuration from "../src/components/ui/chart-build-duration";
+import ChartWorkAllocation from "../src/components/ui/chart-work-allocation";
+import ChartInstallDiagnostics from "../src/components/ui/chart-install-diagnostics";
 import { charts } from "../src/data/charts";
 
 const recipeNames = [
@@ -22,6 +29,82 @@ const recipeNames = [
   "chart-work-allocation",
   "chart-install-diagnostics",
 ];
+
+test("custom chart rows drive summaries and empty arrays never fall back to samples", () => {
+  function check(chart: React.ReactElement<{ data?: readonly unknown[] }>, summary: string) {
+    const html = renderToStaticMarkup(chart);
+    assert.ok(html.includes(summary), summary);
+    assert.doesNotMatch(html, /NaN|Infinity/);
+    const empty = renderToStaticMarkup(cloneElement(chart, { data: [] }));
+    assert.match(empty, /<p role="status">No .* data\.<\/p>/);
+    assert.doesNotMatch(empty, /<table/);
+  }
+  check(
+    <ChartRevenueTarget
+      data={[
+        { week: "W1", revenue: 8600, target: 9000 },
+        { week: "W2", revenue: 9500, target: 9100 },
+      ]}
+    />,
+    "$18,100",
+  );
+  check(
+    <ChartSignupConversion
+      data={[
+        { stage: "Started", people: 240 },
+        { stage: "Verified", people: 186 },
+      ]}
+    />,
+    "77.5%",
+  );
+  check(
+    <ChartServiceLatency
+      data={[
+        { day: "Mon", p50: 90, p95: 250 },
+        { day: "Tue", p50: 105, p95: 370 },
+      ]}
+      budgetMs={220}
+    />,
+    "Daily p95 exceeded budget on Mon, Tue.",
+  );
+  check(
+    <ChartDeliveryCapacity
+      data={[
+        { sprint: "A", planned: 80, delivered: 72 },
+        { sprint: "B", planned: 70, delivered: 91 },
+      ]}
+    />,
+    "1 of 2 sprints met or exceeded plan",
+  );
+  check(
+    <ChartBuildDuration
+      data={[
+        { build: "v1", cold: 344, warm: 140 },
+        { build: "v2", cold: 203, warm: 92 },
+      ]}
+      budgetSeconds={180}
+    />,
+    "2 of 2 cold runs exceeded budget",
+  );
+  check(
+    <ChartWorkAllocation
+      data={[
+        { work: "Design", hours: 12 },
+        { work: "Build", hours: 28 },
+      ]}
+    />,
+    "12 of 40 planned hours",
+  );
+  check(
+    <ChartInstallDiagnostics
+      data={[
+        { stage: "Fetch", durationMs: 710 },
+        { stage: "Compile", durationMs: 1820 },
+      ]}
+    />,
+    "Compile takes 1820 ms of 2530 ms.",
+  );
+});
 
 test("chart shares distinguish zero progress from an undefined ratio", () => {
   assert.equal(formatChartShare(0, 0), "—");
