@@ -165,6 +165,9 @@ test("native reset restores submitted and displayed defaults and respects cancel
   const toggle = page.getByRole("switch");
   const slider = page.getByRole("slider");
   const choice = page.getByRole("combobox").first();
+  const visibleChoice = choice.locator(
+    '[data-slot="select-value"]:not([inert] *, [aria-hidden=true] *)',
+  );
   const code = page.locator('input[name="code"]');
   const reset = page.getByRole("button", { name: "Reset", exact: true });
   const initial = {
@@ -190,10 +193,15 @@ test("native reset restores submitted and displayed defaults and respects cancel
   await slider.press("ArrowRight");
   if (nativeSelect) await choice.selectOption("B");
   else {
+    const first = page.getByRole("option", { name: "First" });
+    const second = page.getByRole("option", { name: "Second" });
     await choice.press("Enter");
-    await expect(page.getByRole("option", { name: "Second" })).toBeVisible();
+    await expect(first).toBeFocused();
     await page.keyboard.press("End");
+    await expect(second).toBeFocused();
     await page.keyboard.press("Enter");
+    await expect(choice).toBeFocused();
+    await expect(visibleChoice).toHaveText("B");
   }
   if (hasNumberField) {
     await page.getByRole("button", { name: "Increase" }).press("Enter");
@@ -220,7 +228,7 @@ test("native reset restores submitted and displayed defaults and respects cancel
   await expect(slider).toHaveValue("10");
   await expect(code).toHaveValue("");
   if (nativeSelect) await expect(choice).toHaveValue("A");
-  else await expect(choice.locator('[data-slot="select-value"]')).toHaveText("A");
+  else await expect(visibleChoice).toHaveText("A");
   if (hasNumberField)
     await expect(page.getByRole("combobox", { name: "Fruit" })).toHaveValue("Apple");
 });

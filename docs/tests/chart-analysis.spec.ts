@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 async function openChart(page: Page, name: string, kind: string) {
   await page.goto(`/docs/${name}`);
@@ -8,16 +8,26 @@ async function openChart(page: Page, name: string, kind: string) {
   return chart;
 }
 
+async function chooseFilter(chart: Locator, label: string, name: string) {
+  const trigger = chart.getByLabel(label);
+  await trigger.click();
+  // Retrying a click during the entrance animation can scroll the option and flip the popup.
+  const popup = chart.page().locator('[data-slot="select-content"][data-open]');
+  await popup.evaluate(async (node) => {
+    await Promise.all(node.getAnimations().map((animation) => animation.finished));
+  });
+  await popup.getByRole("option", { name, exact: true }).click();
+  await expect(trigger).toContainText(name);
+}
+
 test("activity counts and normalized shares use the same filtered releases", async ({ page }) => {
   const chart = await openChart(page, "chart-release-activity", "activity");
   await expect(chart.locator("dl")).toContainText("2,350");
   await expect(chart.locator("dl")).toContainText("32.8%");
-  await chart.getByLabel("Release period").click();
-  await page.getByRole("option", { name: "Latest 3 releases", exact: true }).click();
+  await chooseFilter(chart, "Release period", "Latest 3 releases");
   await expect(chart.locator("dl")).toContainText("1,520");
   await expect(chart.locator("dl")).toContainText("34.0%");
-  await chart.getByLabel("Activity measure").click();
-  await page.getByRole("option", { name: "Share of each release", exact: true }).click();
+  await chooseFilter(chart, "Activity measure", "Share of each release");
   await expect(chart.locator("figure")).toContainText("100%");
   await expect(chart.locator("output")).toContainText("does not necessarily mean more events");
   await chart.getByText("View activity data", { exact: true }).click();
@@ -29,13 +39,11 @@ test("activity counts and normalized shares use the same filtered releases", asy
 test("delivery variance keeps negative and positive values around zero", async ({ page }) => {
   const chart = await openChart(page, "chart-delivery-capacity", "capacity");
   await expect(chart.locator("dl")).toContainText("140");
-  await chart.getByLabel("Delivery view").click();
-  await page.getByRole("option", { name: "Signed variance", exact: true }).click();
+  await chooseFilter(chart, "Delivery view", "Signed variance");
   await chart.getByText("View delivery data", { exact: true }).click();
   await expect(chart.locator("tbody tr").first()).toContainText("-4");
   await expect(chart.locator("tbody tr").last()).toContainText("+4");
-  await chart.getByLabel("Delivery team").click();
-  await page.getByRole("option", { name: "Platform", exact: true }).click();
+  await chooseFilter(chart, "Delivery team", "Platform");
   await expect(chart.locator("dl")).toContainText("108");
   await expect(chart.locator("output")).toContainText("3 of 4");
   await expect(chart.locator("tbody tr").nth(1)).toContainText("-5");
@@ -49,12 +57,10 @@ test("build-series visibility does not silently change the comparison population
   const chart = await openChart(page, "chart-build-duration", "builds");
   await expect(chart.locator("dl")).toContainText("106.5 s");
   await expect(chart.locator(".recharts-line-curve")).toHaveCount(2);
-  await chart.getByLabel("Visible build series").click();
-  await page.getByRole("option", { name: "Cached only", exact: true }).click();
+  await chooseFilter(chart, "Visible build series", "Cached only");
   await expect(chart.locator(".recharts-line-curve")).toHaveCount(1);
   await expect(chart.locator("dl")).toContainText("106.5 s");
-  await chart.getByLabel("Build period").click();
-  await page.getByRole("option", { name: "Latest 3 builds", exact: true }).click();
+  await chooseFilter(chart, "Build period", "Latest 3 builds");
   await expect(chart.locator("dl")).toContainText("206.0 s");
   await expect(chart.locator("dl")).toContainText("106.7 s");
   await expect(chart.locator("output")).toContainText("1 of 3");
@@ -68,11 +74,9 @@ test("allocation inspection preserves all categories and updates its denominator
 }) => {
   const chart = await openChart(page, "chart-work-allocation", "allocation");
   await expect(chart.locator("dl")).toContainText("180 h");
-  await chart.getByLabel("Inspect workstream").click();
-  await page.getByRole("option", { name: "Test", exact: true }).click();
+  await chooseFilter(chart, "Inspect workstream", "Test");
   await expect(chart.locator("dl")).toContainText("20.0%");
-  await chart.getByLabel("Allocation period").click();
-  await page.getByRole("option", { name: "Next", exact: true }).click();
+  await chooseFilter(chart, "Allocation period", "Next");
   await expect(chart.locator("dl")).toContainText("210 h");
   await expect(chart.locator("dl")).toContainText("54 h");
   await expect(chart.locator("dl")).toContainText("25.7%");
@@ -87,12 +91,10 @@ test("installation trace changes duration units consistently without changing sh
 }) => {
   const chart = await openChart(page, "chart-install-diagnostics", "diagnostics");
   await expect(chart.locator("dl")).toContainText("1260 ms");
-  await chart.getByLabel("Install environment").click();
-  await page.getByRole("option", { name: "CI", exact: true }).click();
+  await chooseFilter(chart, "Install environment", "CI");
   await expect(chart.locator("dl")).toContainText("2010 ms");
   await expect(chart.locator("dl")).toContainText("73.6%");
-  await chart.getByLabel("Duration unit").click();
-  await page.getByRole("option", { name: "Seconds", exact: true }).click();
+  await chooseFilter(chart, "Duration unit", "Seconds");
   await expect(chart.locator("dl")).toContainText("2.01 s");
   await expect(chart.locator("dl")).toContainText("73.6%");
   await chart.getByText("View installation data", { exact: true }).click();
