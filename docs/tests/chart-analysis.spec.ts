@@ -97,7 +97,9 @@ test("installation trace changes duration units consistently without changing sh
   await expect(chart.locator("dl")).toContainText("73.6%");
   await chart.getByText("View installation data", { exact: true }).click();
   await expect(chart.locator("tbody tr")).toHaveCount(4);
+  await expect(chart.locator("tbody tr").first()).toContainText("0.181 s");
   await expect(chart.locator("tbody tr").nth(1)).toContainText("1.48 s");
+  await expect(chart.locator("tbody tr").last()).toContainText("0.109 s");
   await expect(chart.locator("output")).toContainText("not the underlying measurements");
 });
 
