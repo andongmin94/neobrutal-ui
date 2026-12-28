@@ -226,11 +226,11 @@ export default function DataTableDemo({ data }: { data?: Payment[] }) {
     data: data ?? sample,
     columns,
     getRowId: (payment) => payment.id,
-    initialState: { pagination: { pageIndex: 0, pageSize: 5 } },
+    initialState: data === undefined ? { pagination: { pageIndex: 0, pageSize: 5 } } : undefined,
   });
 
   return (
-    <div className="w-full font-base text-main-foreground">
+    <div className="w-full font-base text-foreground">
       <div className="flex flex-col items-stretch gap-3 py-4 sm:flex-row sm:items-center">
         <Input
           placeholder="Filter emails..."
@@ -319,7 +319,7 @@ export default function DataTableDemo({ data }: { data?: Payment[] }) {
         </Table>
       </div>
       <div className="flex flex-col items-start gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="text-foreground flex-1 text-sm">
+        <div className="flex-1 text-sm">
           {table.getFilteredSelectedRowModel().rows.length} of{" "}
           {table.getFilteredRowModel().rows.length} row(s) selected.
         </div>
