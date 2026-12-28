@@ -5,12 +5,33 @@ import { useRouter } from "fumapress/client";
 import { Command, Search } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 
-const SearchDialog = lazy(() => import("./search-dialog"));
+function SearchUnavailable() {
+  return (
+    <div className="search-overlay">
+      <Dialog.Backdrop className="search-overlay__dismiss" />
+      <Dialog.Popup className="search-dialog" aria-label="Search documentation">
+        <div className="search-dialog__empty">
+          <p role="alert">Search could not be loaded. Check your connection and reload the page.</p>
+          <button type="button" onClick={() => window.location.reload()}>
+            Reload page
+          </button>
+          <Dialog.Close className="pressable">Close search</Dialog.Close>
+        </div>
+      </Dialog.Popup>
+    </div>
+  );
+}
+
+const SearchDialog = lazy(() =>
+  import("./search-dialog").catch(() => ({ default: SearchUnavailable })),
+);
 
 export function SearchLauncher() {
   const { path } = useRouter();
   const [ready, setReady] = useState(false);
   const [open, setOpen] = useState(false);
+  // The search client caches failed requests by URL, even after the popup unmounts.
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     setReady(true);
@@ -47,7 +68,11 @@ export function SearchLauncher() {
       </Dialog.Trigger>
       <Dialog.Portal>
         <Suspense fallback={null}>
-          <SearchDialog onClose={() => setOpen(false)} />
+          <SearchDialog
+            onClose={() => setOpen(false)}
+            attempt={attempt}
+            onRetry={() => setAttempt((value) => value + 1)}
+          />
         </Suspense>
       </Dialog.Portal>
     </Dialog.Root>

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { statSync } from "node:fs";
+import { gzipSync } from "node:zlib";
+import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
@@ -106,6 +107,47 @@ test("metadata describes each English route with one canonical URL", () => {
     );
   }
 });
+const documents = readdirSync(dist, { recursive: true })
+  .map((file) => file.replaceAll("\\", "/"))
+  .filter((file) => /(^|\/)index\.html$/.test(file))
+  .map((file) => "/" + file.replace(/\/?index\.html$/, ""));
+
+test("sitemap, robots and sharing metadata cover every published language and screen", () => {
+  const mapURL = index.homepage + "/sitemap.xml";
+  assert.ok(
+    read(join(dist, "robots.txt"))
+      .split(/\r?\n/)
+      .includes("Sitemap: " + mapURL),
+  );
+  const locations = [...read(join(dist, "sitemap.xml")).matchAll(/<loc>([^<]+)<\/loc>/g)].map(
+    (m) => m[1],
+  );
+  const expected = [];
+  for (const route of documents) {
+    if (route === "/" && site.home !== "/") continue;
+    const head = (pages.get(route) ?? html(route)).split("</head>")[0];
+    expected.push(index.homepage + route);
+    for (const property of ["og:title", "og:description", "og:image"]) {
+      const tags = [
+        ...head.matchAll(new RegExp('<meta property="' + property + '" content="([^"]+)"', "g")),
+      ];
+      assert.equal(tags.length, 1, route + " " + property);
+    }
+  }
+  assert.deepEqual(locations.sort(), expected.sort());
+});
+
+test("the Button document including inline data stays within 40 KiB gzip in every language", () => {
+  const button = site.component.replace("{slug}", "button");
+  const suffix = button.slice(site.home === "/" ? 0 : site.home.length);
+  const paths = documents.filter((route) => route.endsWith(suffix));
+  assert.ok(paths.includes(button));
+  for (const path of paths) {
+    const bytes = gzipSync(html(path)).length;
+    assert.ok(bytes <= 40 * 1024, path + " uses " + bytes + " bytes gzip");
+  }
+});
+
 test("the rendered pages reference nonempty production scripts and styles", () => {
   const seen = new Set();
   for (const [route, source] of pages) {

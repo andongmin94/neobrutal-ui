@@ -614,6 +614,16 @@
   text-align: center;
 }
 
+.search-dialog__empty button {
+  margin: 12px 6px 0;
+  padding: 6px 12px;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  color: var(--foreground);
+  background: var(--secondary-background);
+  cursor: pointer;
+}
+
 .search-dialog__footer {
   display: flex;
   padding: 9px 13px;

@@ -43,6 +43,39 @@ test("search respects IME Enter and arrows, then navigates on ordinary Enter", a
   await expect(page).toHaveURL(route("button"));
 });
 
+test("search can reopen after a failed download without losing local results", async ({ page }) => {
+  await open(page, "button");
+  const trigger = page.getByRole("button", { name: /^Search (documentation|catalog)/i }).first();
+  const dialog = page.getByRole("dialog", { name: /^Search /i });
+  const input = dialog.locator("input").first();
+  const first = dialog.locator("[role=option],a[href]").first();
+  const retry = dialog.getByRole("button", { name: /retry/i });
+  // The in-memory catalog works offline too. Other catalogs fetch one search index.
+  let requests = 0;
+  await page.route("**/*.json*", (request) => {
+    if (!site.searchIndex) return request.abort("failed");
+    if (new URL(request.request().url()).pathname !== site.searchIndex) return request.continue();
+    requests++;
+    return requests === 1 ? request.abort("failed") : request.continue();
+  });
+  await trigger.click();
+  await input.fill("button");
+  await expect(first).toContainText(/Button/i);
+  if (site.searchIndex) {
+    await retry.click();
+    await expect.poll(() => requests).toBe(2);
+    await input.fill(site.searchTerm);
+    await expect(dialog.getByRole("option").first()).toContainText(site.searchTerm);
+  }
+  await input.press("Escape");
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await input.fill(site.searchTerm ?? "accordion");
+  await expect(first).toContainText(site.searchTerm ?? "Accordion");
+  await expect(retry).toHaveCount(0);
+  expect(requests).toBe(site.searchIndex ? 2 : 0);
+});
+
 for (const method of ["getItem", "setItem"])
   test("theme changes with storage blocked: " + method, async ({ page }) => {
     const errors = [];

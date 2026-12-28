@@ -4,6 +4,17 @@ import { entries, site } from "../release-catalog.mjs";
 const route = (name) => entries.find((e) => e.name === name).route;
 
 test("the ready marker waits for hydration and the first action works", async ({ page }) => {
+  const theme = page
+    .getByRole("button", { name: /^(Use (light|dark) theme|Toggle color theme)$/i })
+    .first();
+  const search = page.getByRole("button", { name: /^Search (documentation|catalog)/i }).first();
+  const source = page.getByRole("button", { name: "Source", exact: true }).first();
+  const mode = () =>
+    page.evaluate(
+      () =>
+        document.querySelector("[data-site-mode]")?.dataset.siteMode ??
+        document.documentElement.dataset.theme,
+    );
   let resume;
   const scripts = new Promise((resolve) => {
     resume = resolve;
@@ -16,12 +27,28 @@ test("the ready marker waits for hydration and the first action works", async ({
     await page.goto(route("accordion"), { waitUntil: "commit" });
     await page.waitForFunction(() => document.readyState !== "loading");
     await expect(page.locator(site.ready)).toHaveCount(0);
+    await expect(theme).toBeDisabled();
+    await expect(search).toBeDisabled();
+    if (await source.count()) await expect(source).toBeDisabled();
   } finally {
     resume();
   }
   const stage = page.locator(site.demo).first();
   await stage.scrollIntoViewIfNeeded();
   await expect(page.locator(site.ready).first()).toBeAttached();
+  const before = await mode();
+  await theme.click();
+  await expect.poll(mode).toBe(before === "light" ? "dark" : "light");
+  await search.click();
+  const dialog = page.getByRole("dialog", { name: /^Search /i });
+  await expect(dialog.locator("input").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  if (await source.count()) {
+    await source.click();
+    await expect(source).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Preview", exact: true }).first().click();
+  }
   const first = stage.getByRole("button").first();
   await expect(first).toHaveAttribute("aria-expanded", /^(true|false)$/);
   const opened = (await first.getAttribute("aria-expanded")) === "true";

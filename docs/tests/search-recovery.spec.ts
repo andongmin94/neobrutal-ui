@@ -1,5 +1,30 @@
 import { expect, test } from "@playwright/test";
 
+test("a missing search module leaves the article usable and offers recovery", async ({ page }) => {
+  const pattern = "**/assets/search-dialog-*.js";
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.route(pattern, (route) => route.abort("failed"));
+  await page.goto("/docs/button");
+  const trigger = page.getByRole("button", { name: "Search documentation", exact: true });
+  // Waku reloads once on a stale module. The second attempt uses the local fallback.
+  const reloaded = page.waitForEvent("framenavigated", (frame) => frame === page.mainFrame());
+  await trigger.click();
+  await reloaded;
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Search documentation" });
+  await expect(dialog.getByRole("alert")).toContainText("Search could not be loaded");
+  await dialog.getByRole("button", { name: "Close search" }).click();
+  await expect(trigger).toBeFocused();
+  await expect(page.getByRole("main")).toBeVisible();
+  await page.unroute(pattern);
+  await trigger.click();
+  await dialog.getByRole("button", { name: "Reload page" }).click();
+  await trigger.click();
+  await expect(dialog.getByRole("combobox")).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
 for (const startPath of ["/", "/docs/resizable"]) {
   test(`table search from ${startPath} shows readable cells and opens a visible, focused section`, async ({
     page,

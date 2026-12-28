@@ -71,15 +71,21 @@ function includesLiteralSearchTokens(entry: SearchEntry, tokens: string[]) {
   return tokens.every((token) => text.includes(token));
 }
 
-export default function SearchDialog({ onClose }: { onClose: () => void }) {
+export default function SearchDialog({
+  onClose,
+  attempt,
+  onRetry,
+}: {
+  onClose: () => void;
+  attempt: number;
+  onRetry: () => void;
+}) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const selectedResult = useRef(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [retry, setRetry] = useState(0);
-  // A failed index fetch is cached by URL. Refresh it only on explicit retry.
   const query = useStaticSearch({
-    from: retry ? `/api/search.json?attempt=${retry}` : "/api/search.json",
+    from: attempt ? `/api/search.json?attempt=${attempt}` : "/api/search.json",
     search: { tolerance: 0 },
     delayMs: 80,
   });
@@ -104,6 +110,12 @@ export default function SearchDialog({ onClose }: { onClose: () => void }) {
             }))
             .filter((entry) => includesLiteralSearchTokens(entry, literals))
         : [];
+    // Prefer the actual API name over partial matches on one word of a dotted query.
+    indexed.sort(
+      (a, b) =>
+        Number(b.label.toLowerCase().startsWith(normalized)) -
+        Number(a.label.toLowerCase().startsWith(normalized)),
+    );
     const unique = new Map<string, SearchEntry>();
     for (const entry of [...local, ...indexed])
       if (!unique.has(entry.href)) unique.set(entry.href, entry);
@@ -191,7 +203,7 @@ export default function SearchDialog({ onClose }: { onClose: () => void }) {
               disabled={query.isLoading}
               onClick={() => {
                 input.current?.focus();
-                setRetry((value) => value + 1);
+                onRetry();
               }}
             >
               Retry full-text search

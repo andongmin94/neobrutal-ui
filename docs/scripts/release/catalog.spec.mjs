@@ -253,6 +253,30 @@ test("dialog contains focus and returns it after Escape", async ({ page }) => {
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
 });
+test("dismissing search restores the edited field, draft and dialog trigger in order", async ({
+  page,
+}) => {
+  const { preview } = await open(page, components.get("dialog"));
+  const trigger = preview.getByRole("button", { name: site.dialog, exact: true }).first();
+  await trigger.press("Enter");
+  const editor = page
+    .getByRole("dialog")
+    .filter({ has: page.locator("input") })
+    .first();
+  const field = editor.locator("input").first();
+  await field.fill("Revised workspace");
+  await field.press("Control+k");
+  const search = page.getByRole("dialog", { name: /^Search /i });
+  const query = search.locator("input").first();
+  await expect(query).toBeFocused();
+  await query.press("Escape");
+  await expect(search).toBeHidden();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("Revised workspace");
+  await field.press("Escape");
+  await expect(editor).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
 test("combobox supports opening, selection, dismissal and keyboard exit", async ({ page }) => {
   // The standalone component and the composed recipe share this keyboard path.
   const { preview, errors } = await open(page, {
@@ -269,6 +293,25 @@ test("combobox supports opening, selection, dismissal and keyboard exit", async 
   await field.press("ArrowDown");
   await expect(field).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByRole("option").first()).toBeVisible();
+  // Simulate a header action becoming available during an asynchronous update.
+  const added = await page
+    .locator("header")
+    .first()
+    .evaluateHandle((header) => {
+      const button = document.createElement("button");
+      button.textContent = "Sync complete";
+      button.disabled = true;
+      header.append(button);
+      return button;
+    });
+  await added.evaluate((button) => {
+    button.disabled = false;
+  });
+  await expect
+    .poll(() =>
+      added.evaluate((button) => !button.closest('[aria-hidden="true"]') || button.tabIndex < 0),
+    )
+    .toBe(true);
   const result = await new AxeBuilder({ page }).withRules(["aria-hidden-focus"]).analyze();
   expect(result.violations.map((v) => v.nodes.map((node) => node.target))).toEqual([]);
   await page.keyboard.press("ArrowDown");
@@ -281,6 +324,7 @@ test("combobox supports opening, selection, dismissal and keyboard exit", async 
   await expect(field).toHaveAttribute("aria-expanded", "false");
   await expect(field).toBeFocused();
   await expect.poll(() => outside.getAttribute("tabindex")).toBe(tabIndex);
+  await expect.poll(() => added.evaluate((button) => button.getAttribute("tabindex"))).toBeNull();
   if (editable) {
     for (const key of ["Tab", "Shift+Tab"]) {
       await field.press("ArrowDown");

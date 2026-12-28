@@ -27,6 +27,8 @@
     "docs/src/lib/utils.ts",
     "docs/src/styling/theme.css"
   ],
+  "searchIndex": "/api/search.json",
+  "searchTerm": "ResizablePanelGroup.orientation",
   "dialog": "Edit profile",
   "chartPreview": ".component-preview--primary .component-preview__canvas",
   "templateReady": "[data-template-preview]",

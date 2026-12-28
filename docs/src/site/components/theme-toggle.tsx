@@ -34,7 +34,7 @@ function applyTheme(theme: Theme) {
 }
 
 export function ThemeToggle() {
-  const [theme, setTheme] = useState<Theme>("light");
+  const [theme, setTheme] = useState<Theme>();
 
   useEffect(() => {
     const initialTheme = getTheme();
@@ -48,7 +48,7 @@ export function ThemeToggle() {
     applyTheme(nextTheme);
   }
 
-  const useDarkTheme = theme === "light";
+  const useDarkTheme = theme !== "dark";
 
   return (
     <>
@@ -56,6 +56,7 @@ export function ThemeToggle() {
       <button
         className="icon-button"
         type="button"
+        disabled={!theme}
         aria-label={useDarkTheme ? "Use dark theme" : "Use light theme"}
         title={useDarkTheme ? "Dark theme" : "Light theme"}
         onClick={toggleTheme}
