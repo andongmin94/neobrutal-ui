@@ -12,7 +12,8 @@ import { BLOG_POSTS } from "@/lib/blog-posts";
 import { PRIMARY_NAVIGATION_LINKS } from "@/site/lib/navigation";
 import { searchResultText } from "@/site/lib/search-result";
 
-type SearchEntry = { group: string; href: string; label: string; terms?: string };
+declare const __REGISTRY_TITLES__: Record<string, string>;
+type SearchEntry = { group: string; href: string; label: string; slug?: string; terms?: string };
 const resultListId = "docs-search-results";
 
 const staticEntries: SearchEntry[] = [
@@ -31,14 +32,16 @@ const staticEntries: SearchEntry[] = [
   ...COMPONENT_DIRECTORY_LINKS.map((entry) => ({
     group: "Components",
     href: entry.href,
-    label: entry.text,
+    label: __REGISTRY_TITLES__[entry.href.slice("/docs/".length)] ?? entry.text,
+    slug: entry.href.slice("/docs/".length),
     terms: `component ${entry.text}`,
   })),
   ...TEMPLATES.map((entry) => ({
     group: "Templates",
     href: `/templates/${entry.slug}`,
-    label: `${entry.title} template`,
-    terms: entry.description,
+    label: __REGISTRY_TITLES__[entry.registryItem],
+    slug: entry.registryItem,
+    terms: `${entry.title} template ${entry.description}`,
   })),
   ...BLOG_POSTS.map((entry) => ({
     group: "Blog",
@@ -94,9 +97,15 @@ export default function SearchDialog({
   const results = useMemo(() => {
     const normalized = search.trim().toLowerCase();
     if (!normalized) return staticEntries.slice(0, 12);
-    const local = staticEntries.filter((entry) =>
-      `${entry.label} ${entry.group} ${entry.terms ?? ""}`.toLowerCase().includes(normalized),
-    );
+    const exact = (entry: SearchEntry) =>
+      entry.slug === normalized || entry.label.toLowerCase() === normalized;
+    const local = staticEntries
+      .filter((entry) =>
+        `${entry.label} ${entry.group} ${entry.slug ?? ""} ${entry.terms ?? ""}`
+          .toLowerCase()
+          .includes(normalized),
+      )
+      .sort((a, b) => Number(exact(b)) - Number(exact(a)));
     const literals = literalSearchTokens(search);
     const indexed: SearchEntry[] =
       !query.error && !query.isLoading && query.data?.query === search
@@ -225,6 +234,7 @@ export default function SearchDialog({
               key={entry.href}
               type="button"
               role="option"
+              data-href={entry.href}
               tabIndex={-1}
               aria-selected={activeIndex === index}
               className={activeIndex === index ? "is-selected" : undefined}

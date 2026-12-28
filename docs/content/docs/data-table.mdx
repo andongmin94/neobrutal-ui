@@ -37,7 +37,7 @@ export default function PaymentsExample() {
 }
 ```
 
-Give each payment a stable ID to preserve selection across filtering and sorting. Omit `data` to see the sample, or pass an empty array to show the empty state.
+The email column stays visible so each payment is identifiable when status and amount are hidden. Give each payment a stable ID to preserve selection across filtering and sorting. Omit `data` to see the sample, or pass an empty array to show the empty state.
 
 ## API reference
 
@@ -48,7 +48,7 @@ Give each payment a stable ID to preserve selection across filtering and sorting
 | `sorting` / `columnFilters` | Client sorting and filtering | Empty state |
 | `rowSelection` / `columnVisibility` | Selected and hidden rows/columns | Empty state |
 | `useTable` / `features` | Native TanStack state and explicitly registered features | Configured locally |
-| `createPaginatedRowModel` | Client pagination | TanStack default page size |
+| `createPaginatedRowModel` | Client pagination | 5 payments per page |
 
 ## Accessibility
 

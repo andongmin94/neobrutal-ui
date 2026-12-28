@@ -159,7 +159,7 @@ test("data table distinguishes empty, mixed and fully selected checkboxes", asyn
   await expect(all).toHaveAttribute("aria-checked", "mixed");
   await expect(all.locator('[data-slot="checkbox-mixed-mark"]')).toBeVisible();
   await expect(all.locator('[data-slot="checkbox-checked-mark"]')).toHaveCount(0);
-  await expect(preview).toContainText("1 of 5 row(s) selected.");
+  await expect(preview).toContainText("1 of 8 row(s) selected.");
   await info.attach("partial-selection", {
     body: await all.screenshot(),
     contentType: "image/png",
@@ -168,8 +168,14 @@ test("data table distinguishes empty, mixed and fully selected checkboxes", asyn
   await expect(all).toHaveAttribute("aria-checked", "true");
   await expect(all.locator('[data-slot="checkbox-checked-mark"]')).toBeVisible();
   await expect(all.locator('[data-slot="checkbox-mixed-mark"]')).toHaveCount(0);
-  await expect(preview).toContainText("5 of 5 row(s) selected.");
+  await expect(preview).toContainText("5 of 8 row(s) selected.");
   for (const row of await rows.all()) await expect(row).toBeChecked();
+  await preview.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(rows).toHaveCount(3);
+  await expect(all).toHaveAttribute("aria-checked", "false");
+  for (const row of await rows.all()) await expect(row).not.toBeChecked();
+  await preview.getByRole("button", { name: "Previous", exact: true }).click();
+  await expect(all).toHaveAttribute("aria-checked", "true");
   await info.attach("complete-selection", {
     body: await all.screenshot(),
     contentType: "image/png",
@@ -177,6 +183,6 @@ test("data table distinguishes empty, mixed and fully selected checkboxes", asyn
   await all.press("Space");
   await expect(all).toHaveAttribute("aria-checked", "false");
   await expect(all.locator("svg")).toBeHidden();
-  await expect(preview).toContainText("0 of 5 row(s) selected.");
+  await expect(preview).toContainText("0 of 8 row(s) selected.");
   for (const row of await rows.all()) await expect(row).not.toBeChecked();
 });

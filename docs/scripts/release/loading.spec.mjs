@@ -4,6 +4,17 @@ import { entries, site } from "../release-catalog.mjs";
 const route = (name) => entries.find((e) => e.name === name).route;
 
 test("the ready marker waits for hydration and the first action works", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text) => {
+          document.documentElement.dataset.copied = text;
+        },
+      },
+    });
+  });
+  const copy = page.getByRole("button", { name: /^Copy.*install/i }).first();
   const theme = page
     .getByRole("button", { name: /^(Use (light|dark) theme|Toggle color theme)$/i })
     .first();
@@ -28,6 +39,7 @@ test("the ready marker waits for hydration and the first action works", async ({
     await page.waitForFunction(() => document.readyState !== "loading");
     await expect(page.locator(site.ready)).toHaveCount(0);
     await expect(theme).toBeDisabled();
+    await expect(copy).toBeDisabled();
     await expect(search).toBeDisabled();
     if (await source.count()) await expect(source).toBeDisabled();
   } finally {
@@ -36,6 +48,8 @@ test("the ready marker waits for hydration and the first action works", async ({
   const stage = page.locator(site.demo).first();
   await stage.scrollIntoViewIfNeeded();
   await expect(page.locator(site.ready).first()).toBeAttached();
+  await copy.click();
+  await expect(page.locator("html")).toHaveAttribute("data-copied", /shadcn.* add .*accordion/);
   const before = await mode();
   await theme.click();
   await expect.poll(mode).toBe(before === "light" ? "dark" : "light");

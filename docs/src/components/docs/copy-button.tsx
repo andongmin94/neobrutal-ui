@@ -1,13 +1,20 @@
 "use client";
 
 import { Check, Copy } from "lucide-react";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+
+const subscribe = () => () => {};
 
 type CopySource = string | RefObject<HTMLPreElement | null>;
 
 export function CopyButton({ source, label = "Copy" }: { source: CopySource; label?: string }) {
   const [result, setResult] = useState<{ source: CopySource; status: "copied" | "failed" } | null>(
     null,
+  );
+  const ready = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
   );
   const latestCopy = useRef<object | undefined>(undefined);
   const resetTimer = useRef<number | undefined>(undefined);
@@ -44,6 +51,7 @@ export function CopyButton({ source, label = "Copy" }: { source: CopySource; lab
     <button
       type="button"
       className="code-copy-button"
+      disabled={!ready}
       data-copy-state={state}
       onClick={() => void copy()}
       aria-label={status}

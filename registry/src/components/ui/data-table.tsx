@@ -75,6 +75,9 @@ const sample: Payment[] = [
     status: "failed",
     email: "carmella@hotmail.com",
   },
+  { id: "p6nr70kt", amount: 125, status: "pending", email: "maya@example.com" },
+  { id: "q7fv28bm", amount: 204, status: "processing", email: "ari@example.com" },
+  { id: "r8sc41wh", amount: 460, status: "success", email: "devon@example.com" },
 ];
 
 export type Payment = {
@@ -177,6 +180,7 @@ export const columns: ColumnDef<typeof features, Payment>[] = [
   },
   {
     accessorKey: "email",
+    enableHiding: false,
     filterFn: "includesString",
     sortFn: "alphanumeric",
     header: ({ column }) => {
@@ -222,6 +226,7 @@ export default function DataTableDemo({ data }: { data?: Payment[] }) {
     data: data ?? sample,
     columns,
     getRowId: (payment) => payment.id,
+    initialState: { pagination: { pageIndex: 0, pageSize: 5 } },
   });
 
   return (
@@ -319,6 +324,10 @@ export default function DataTableDemo({ data }: { data?: Payment[] }) {
           {table.getFilteredRowModel().rows.length} row(s) selected.
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <span className="text-sm">
+            Page {table.getPageCount() ? table.state.pagination.pageIndex + 1 : 0} of{" "}
+            {table.getPageCount()}
+          </span>
           <Button
             variant="noShadow"
             size="sm"
