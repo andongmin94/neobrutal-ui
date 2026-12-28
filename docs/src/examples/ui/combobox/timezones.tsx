@@ -77,6 +77,11 @@ export default function TimezoneCombobox() {
     <Popover open={open} onOpenChange={setOpen}>
       {/* A button-backed select-only combobox follows the ARIA combobox pattern. */}
       <PopoverTrigger
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowDown" || open) return;
+          event.preventDefault();
+          setOpen(true);
+        }}
         render={
           <Button
             variant="noShadow"

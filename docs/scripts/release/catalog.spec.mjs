@@ -253,6 +253,61 @@ test("dialog contains focus and returns it after Escape", async ({ page }) => {
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
 });
+test("combobox supports opening, selection, dismissal and keyboard exit", async ({ page }) => {
+  // The standalone component and the composed recipe share this keyboard path.
+  const { preview, errors } = await open(page, {
+    name: "combobox",
+    kind: "component",
+    route: site.component.replace("{slug}", "combobox"),
+  });
+  const field = preview.getByRole("combobox").first();
+  const editable = await field.evaluate((el) => el instanceof HTMLInputElement);
+  const value = () => (editable ? field.inputValue() : field.innerText());
+  const initial = await value();
+  const outside = page.locator("header a[href]").first();
+  const tabIndex = await outside.getAttribute("tabindex");
+  await field.press("ArrowDown");
+  await expect(field).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("option").first()).toBeVisible();
+  const result = await new AxeBuilder({ page }).withRules(["aria-hidden-focus"]).analyze();
+  expect(result.violations.map((v) => v.nodes.map((node) => node.target))).toEqual([]);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(field).toHaveAttribute("aria-expanded", "false");
+  await expect.poll(value).not.toBe(initial);
+  await expect(field).toBeFocused();
+  await field.press("ArrowDown");
+  await page.keyboard.press("Escape");
+  await expect(field).toHaveAttribute("aria-expanded", "false");
+  await expect(field).toBeFocused();
+  await expect.poll(() => outside.getAttribute("tabindex")).toBe(tabIndex);
+  if (editable) {
+    for (const key of ["Tab", "Shift+Tab"]) {
+      await field.press("ArrowDown");
+      await expect(page.getByRole("option").first()).toBeVisible();
+      await page.keyboard.press(key);
+      await expect(field).toHaveAttribute("aria-expanded", "false");
+      await expect(field).not.toBeFocused();
+      expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+    }
+  }
+  expect(errors).toEqual([]);
+});
+
+test("data table sort controls fit at 320px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  const { preview } = await open(page, components.get("data-table"));
+  const controls = preview.locator("th button").filter({ hasText: /\S/ });
+  await expect(controls.first()).toBeVisible();
+  await expect
+    .poll(() =>
+      controls.evaluateAll((buttons) =>
+        buttons.every((el) => el.scrollWidth <= el.clientWidth + 1),
+      ),
+    )
+    .toBe(true);
+});
+
 test("select commits a new value and closes its popup", async ({ page }) => {
   const { preview } = await open(page, components.get("select"));
   const trigger = preview.getByRole("combobox").first();

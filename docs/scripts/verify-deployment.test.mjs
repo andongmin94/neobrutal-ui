@@ -9,7 +9,7 @@ const { home: route } = JSON.parse(
 );
 const commit = "a".repeat(40);
 const home =
-  '<script type="module" src="/assets/client.js"></script><link rel="modulepreload" href="/assets/shared.js">';
+  '<script type="module" src="/assets/client.js"></script><link rel="modulepreload" href="/assets/shared.js"><link rel="stylesheet" href="/assets/style.css">';
 
 async function fixture(t, overrides = {}) {
   const requests = [];
@@ -21,6 +21,7 @@ async function fixture(t, overrides = {}) {
     [route]: [200, "text/html; charset=utf-8", home],
     "/assets/client.js": [200, "text/javascript; charset=utf-8", "export {};"],
     "/assets/shared.js": [200, "application/javascript", "export {};"],
+    "/assets/style.css": [200, "text/css; charset=utf-8", "body {}"],
     ...overrides,
   };
   const server = createServer((request, response) => {
@@ -73,6 +74,20 @@ test("HTML returned with 200 at a JavaScript URL blocks readiness", async (t) =>
   await assert.rejects(probeDeployment(site.origin, commit), /shared\.js must return JavaScript/);
 });
 
+test("stylesheets must be present, published and served as CSS", async (t) => {
+  const missing = await fixture(t, {
+    [route]: [200, "text/html", '<script type="module" src="/assets/client.js"></script>'],
+  });
+  await assert.rejects(probeDeployment(missing.origin, commit), /no same-origin .* stylesheets/);
+  for (const status of [404, 200]) {
+    const site = await fixture(t, { "/assets/style.css": [status, "text/html", "missing CSS"] });
+    await assert.rejects(
+      probeDeployment(site.origin, commit),
+      status === 404 ? /style\.css must return 200/ : /style\.css must return CSS/,
+    );
+  }
+});
+
 test("a non-HTML home and an HTML home without local module assets block readiness", async (t) => {
   for (const [type, body] of [
     ["application/json", "{}"],
@@ -90,7 +105,8 @@ test("available modules report ready with unique local assets and at most four r
     <script type="module" src="https://example.com/assets/external.js"></script>
     <script type="module" src="/assets/../outside.js"></script>
     <script src="/assets/classic.js"></script>
-    <link rel="stylesheet" href="/assets/style.css">
+    <link href="/assets/style.css#same" rel="STYLESHEET">
+    <link href="https://example.org/assets/external.css" rel="stylesheet">
     <!-- <script type="module" src="/assets/comment.js"></script> -->
     <script>const ignored = '<link rel="modulepreload" href="/assets/inline-string.js">';</script>`;
   const site = await fixture(t, {
@@ -100,7 +116,14 @@ test("available modules report ready with unique local assets and at most four r
   await probeDeployment(site.origin, commit);
   assert.deepEqual(
     [...site.requests].sort(),
-    ["/build-info.json", route, "/assets/client.js", "/assets/shared.js", ...modules].sort(),
+    [
+      "/build-info.json",
+      route,
+      "/assets/client.js",
+      "/assets/shared.js",
+      "/assets/style.css",
+      ...modules,
+    ].sort(),
   );
   assert.ok(site.maxActive() <= 4, `observed ${site.maxActive()} parallel requests`);
   assert.ok(site.maxActive() > 1, "the module batch should execute concurrently");

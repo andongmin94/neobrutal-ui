@@ -5,8 +5,9 @@ import { pathToFileURL } from "node:url";
 const { home: route } = JSON.parse(
   readFileSync(new URL("../../.github/verification.json", import.meta.url), "utf8"),
 );
-function moduleAssets(html, origin) {
-  const assets = new Set();
+function pageAssets(html, origin) {
+  const scripts = new Set();
+  const styles = new Set();
   // Read emitted tags only; never execute scripts or follow links embedded in script bodies.
   const tags = html
     .replace(/<!--[\s\S]*?-->/g, "")
@@ -25,27 +26,28 @@ function moduleAssets(html, origin) {
     }
     const moduleScript =
       tag[1] !== undefined && attributes.get("type")?.trim().toLowerCase() === "module";
-    const modulePreload =
-      tag[2] !== undefined &&
-      attributes.get("rel")?.toLowerCase().split(/\s+/).includes("modulepreload");
-    if (!moduleScript && !modulePreload) continue;
+    const rel =
+      tag[2] === undefined ? [] : (attributes.get("rel")?.toLowerCase().split(/\s+/) ?? []);
+    const stylesheet = rel.includes("stylesheet");
+    if (!moduleScript && !rel.includes("modulepreload") && !stylesheet) continue;
     const reference = attributes.get(moduleScript ? "src" : "href");
     if (!reference) continue;
     const url = new URL(reference, `${origin}${route}`);
     if (
       url.origin === origin &&
       url.pathname.startsWith("/assets/") &&
-      url.pathname.endsWith(".js")
+      url.pathname.endsWith(stylesheet ? ".css" : ".js")
     ) {
       url.hash = "";
-      assets.add(url.href);
+      (stylesheet ? styles : scripts).add(url.href);
     }
   }
   assert.ok(
-    assets.size > 0,
+    scripts.size > 0,
     route + " has no same-origin /assets/ module scripts or modulepreloads",
   );
-  return [...assets];
+  assert.ok(styles.size > 0, route + " has no same-origin /assets/ stylesheets");
+  return [...scripts, ...styles];
 }
 
 export async function probeDeployment(origin, expectedCommit, signal) {
@@ -70,7 +72,7 @@ export async function probeDeployment(origin, expectedCommit, signal) {
   const home = await request(`${origin}${route}`);
   assert.equal(home.status, 200, route + " must return 200");
   assert.match(home.headers.get("content-type") ?? "", /^text\/html(?:\s*;|$)/i);
-  const assets = moduleAssets(await home.text(), origin);
+  const assets = pageAssets(await home.text(), origin);
   for (let offset = 0; offset < assets.length; offset += 4) {
     // Settle the whole batch before retrying so outstanding requests never overlap polls.
     const results = await Promise.allSettled(
@@ -78,10 +80,11 @@ export async function probeDeployment(origin, expectedCommit, signal) {
         const response = await request(url, { method: "HEAD" });
         try {
           assert.equal(response.status, 200, `${url} must return 200`);
+          const css = new URL(url).pathname.endsWith(".css");
           assert.match(
             response.headers.get("content-type") ?? "",
-            /^(?:text|application)\/javascript(?:\s*;|$)/i,
-            `${url} must return JavaScript`,
+            css ? /^text\/css(?:\s*;|$)/i : /^(?:text|application)\/javascript(?:\s*;|$)/i,
+            `${url} must return ${css ? "CSS" : "JavaScript"}`,
           );
         } finally {
           await response.body?.cancel();

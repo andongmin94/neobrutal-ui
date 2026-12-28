@@ -44,8 +44,10 @@ test("a button demo does not fetch other previews or chart and template bundles"
   await expect(page.locator(site.ready).first()).toBeAttached();
   await expect(stage.getByRole("button").first()).toBeVisible();
   const unrelated =
-    /^(?:chart|charts|chart-preview|chart-workbench|workflow-component-preview|expanded-component-preview|navigation-preview|analytics-copy|analytics-dashboard|template-preview|template-dashboard|template-cms|operational-chart-gallery|recharts|carousel|accordion|calendar|data-table|input-otp)-[\w-]+\.js$/;
+    /^(?:chart|charts|chart-preview|chart-workbench|component-detail-preview|workflow-component-preview|expanded-component-preview|navigation-preview|analytics-copy|analytics-dashboard|template-preview|template-dashboard|template-cms|operational-chart-gallery|recharts|carousel|accordion|calendar|data-table|input-otp)-[\w-]+\.js$/;
   expect(assets.size).toBeGreaterThan(0);
+  // Include the lazy demo and its dependencies, in addition to the HTML preloads.
+  expect(assets.size, [...assets].join(", ")).toBeLessThanOrEqual(32);
   expect([...assets].filter((file) => unrelated.test(file))).toEqual([]);
 });
 

@@ -19,7 +19,7 @@
       }
     },
     {
-      "files": ["src/site/components/search-launcher.tsx", "src/examples/ui/combobox/**/*.tsx"],
+      "files": ["src/site/components/search-dialog.tsx", "src/examples/ui/combobox/**/*.tsx"],
       "rules": {
         "jsx-a11y/prefer-tag-over-role": "off"
       }

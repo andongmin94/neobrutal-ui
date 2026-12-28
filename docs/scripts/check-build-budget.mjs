@@ -19,7 +19,7 @@ export const budgetRoutes = [
       .map((e) => site.fullscreen.replace("{name}", e.name)),
   ]),
 ];
-const pageBudget = { javascript: 280 * kibibyte, stylesheet: 60 * kibibyte };
+const pageBudget = { javascript: 280 * kibibyte, stylesheet: 60 * kibibyte, scripts: 28 };
 
 function allRoutes(directory) {
   // Keep required catalog paths even if a page disappeared. Include localized
@@ -149,6 +149,9 @@ export function measureBuild(directory = dist, routes = allRoutes(directory)) {
 export function enforceBudgets(pages, budget = pageBudget) {
   const failures = [];
   for (const page of pages) {
+    const scripts = budget.scripts ?? pageBudget.scripts;
+    if (page.javascript.files.length > scripts)
+      failures.push(`${page.route} JavaScript files: ${page.javascript.files.length} > ${scripts}`);
     for (const kind of ["javascript", "stylesheet"]) {
       const limit = budget[kind];
       assert.ok(
@@ -174,6 +177,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         route: page.route,
         javascript: {
           files: page.javascript.files.length,
+          limitFiles: pageBudget.scripts,
           gzipKiB: +(page.javascript.gzipBytes / kibibyte).toFixed(1),
           limitKiB: pageBudget.javascript / kibibyte,
         },

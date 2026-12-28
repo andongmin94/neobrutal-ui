@@ -93,6 +93,10 @@ test("the compressed per-page sum is measured from emitted bytes and enforced at
     () => enforceBudgets(pages, { javascript, stylesheet: stylesheet - 1 }),
     /Initial asset budget exceeded/,
   );
+  assert.throws(
+    () => enforceBudgets(pages, { javascript, stylesheet, scripts: 1 }),
+    /JavaScript files: 2 > 1/,
+  );
   fs.unlinkSync(path.join(root, "assets/shared.js"));
   assert.throws(() => measureBuild(root, ["/en"]), /ENOENT/);
 });

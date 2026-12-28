@@ -25,9 +25,6 @@ updates:
           - fumapress
           - "fumadocs*"
           - "@fumadocs/*"
-        update-types:
-          - minor
-          - patch
       compatible-updates:
         patterns:
           - "*"
