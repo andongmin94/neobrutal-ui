@@ -171,7 +171,7 @@ function PostEditorPane({
   titleInputRef: React.RefObject<HTMLInputElement | null>;
 }) {
   return (
-    <form className="flex h-full min-h-[24rem] flex-col" onSubmit={onSubmit}>
+    <form className="flex h-full min-h-[24rem] scroll-mt-40 flex-col" onSubmit={onSubmit}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-border bg-background px-4 py-3">
         <div className="min-w-0">
           <h2 id="post-editor-title" className="text-sm font-heading">
@@ -436,7 +436,7 @@ export default function CmsTemplate({
     window.requestAnimationFrame(() => {
       titleInputRef.current?.focus({ preventScroll: true });
       titleInputRef.current?.select();
-      titleInputRef.current?.scrollIntoView({ block: "center" });
+      titleInputRef.current?.form?.scrollIntoView({ block: "start" });
     });
   };
 

@@ -338,11 +338,13 @@ if (templateEntry("settings"))
         .first(),
     ).toBeVisible();
     await expect(field).toHaveValue("Save example");
-    await expect(
-      site.fullscreen
-        ? demo.locator('button[aria-disabled="true"]').filter({ hasText: "Save changes" })
-        : field,
-    ).toBeFocused();
+    if (site.fullscreen) {
+      const saved = demo.getByRole("button", { name: "Changes saved", exact: true });
+      await expect(saved).toBeDisabled();
+      await expect(saved).toBeFocused();
+    } else {
+      await expect(field).toBeFocused();
+    }
   });
 
 test("blog search remains visible and returning from an article restores the archive", async ({
