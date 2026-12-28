@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowUpRight, Clock3, FileText, Search, X } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -24,6 +24,25 @@ export default function BlogTemplate({ basePath = "/blog", posts }: BlogTemplate
   const searchInputRef = useRef<HTMLInputElement>(null);
   const topics = [...new Set(posts.map((post) => post.topic))];
   const selectedTopic = topic !== null && topics.includes(topic) ? topic : null;
+
+  // Keep the archive filters on its own history entry without changing the URL.
+  function rememberArchive() {
+    window.history.replaceState(
+      {
+        ...window.history.state,
+        blogArchive: { path: window.location.pathname, query, topic: selectedTopic, sort },
+      },
+      "",
+    );
+  }
+
+  useEffect(() => {
+    const saved = window.history.state?.blogArchive;
+    if (saved?.path !== window.location.pathname) return;
+    setQuery(saved.query);
+    setTopic(saved.topic);
+    setSort(saved.sort);
+  }, []);
 
   const filteredPosts = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -106,7 +125,7 @@ export default function BlogTemplate({ basePath = "/blog", posts }: BlogTemplate
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search posts..."
-                className="h-11 bg-secondary-background pr-11 pl-10"
+                className="h-11 scroll-mt-24 bg-secondary-background pr-11 pl-10"
               />
               {query ? (
                 <Button
@@ -193,6 +212,7 @@ export default function BlogTemplate({ basePath = "/blog", posts }: BlogTemplate
                         <a
                           className="underline-offset-4 hover:underline"
                           href={getPostHref(basePath, post.slug)}
+                          onClick={rememberArchive}
                         >
                           {post.title}
                         </a>
@@ -209,6 +229,7 @@ export default function BlogTemplate({ basePath = "/blog", posts }: BlogTemplate
 
                     <a
                       href={getPostHref(basePath, post.slug)}
+                      onClick={rememberArchive}
                       aria-label={`Read ${post.title}`}
                       title={`Read ${post.title}`}
                       className={buttonVariants({

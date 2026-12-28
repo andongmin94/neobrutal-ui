@@ -182,3 +182,213 @@ if (manager)
     await search.fill("Revised project");
     await expect(demo.getByRole("button", { name: "Edit Revised project" })).toBeVisible();
   });
+
+const templateEntry = (slug) =>
+  entries.find((entry) => entry.name === slug + "-template" || entry.name === "template-" + slug);
+
+async function openTemplate(page, slug) {
+  const item = templateEntry(slug);
+  await page.goto(site.fullscreen ? site.fullscreen.replace("{name}", item.name) : item.route);
+  if (site.frameReady) await expect(page.locator(site.frameReady).first()).toBeAttached();
+  const demo = site.fullscreen ? page.locator("body") : page.locator(site.templateReady).first();
+  await expect(demo).toBeVisible();
+  return demo;
+}
+
+test("data table boundary buttons keep focus and empty results cannot be selected", async ({
+  page,
+}) => {
+  const demo = await openComponent(page, "data-table");
+  const next = demo.getByRole("button", { name: "Next", exact: true });
+  const previous = demo.getByRole("button", { name: "Previous", exact: true });
+  await next.press("Enter");
+  await expect(next).toBeDisabled();
+  await expect(next).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(next).toBeDisabled();
+  await previous.press("Enter");
+  await expect(previous).toBeDisabled();
+  await expect(previous).toBeFocused();
+
+  const select = demo.locator("thead").getByRole("checkbox");
+  const filter = demo.getByRole(site.fullscreen ? "searchbox" : "textbox").first();
+  if (!site.fullscreen) {
+    await select.check();
+    await expect(demo.locator("tbody").getByRole("checkbox").first()).toBeChecked();
+  }
+  await filter.fill("missing-order-q268");
+  await expect(demo.locator("tbody").getByRole("status")).toBeVisible();
+  if (!site.fullscreen) {
+    await expect(select).toBeDisabled();
+    await expect(demo).toContainText(/5 more selected outside|Selected across all pages: 5/);
+    await demo.getByRole("button", { name: "Clear selection", exact: true }).click();
+    await filter.clear();
+    await expect(select).toBeEnabled();
+    await expect(demo.locator("tbody").getByRole("checkbox").first()).not.toBeChecked();
+  }
+});
+
+const articleQuery = site.fullscreen
+  ? "Keeping a useful project archive"
+  : site.home === "/en"
+    ? "Prepare a post for review"
+    : "Organize your first team space";
+
+test("CMS saves the filtered article and never edits a hidden result", async ({ page }) => {
+  const demo = await openTemplate(page, "cms");
+  const search = demo.getByRole("searchbox");
+  const title = demo.getByRole("textbox", { name: /^(Article )?title$/i });
+  const summary = demo.getByRole("textbox", { name: /^(Summary|Description)$/ });
+  const save = demo.getByRole("button", { name: /^Save( article)?$/i });
+  const original = await title.inputValue();
+  const text = await summary.inputValue();
+  await search.fill(articleQuery);
+  await expect(demo.getByRole("listitem")).toHaveCount(1);
+  await expect(title).toHaveValue(articleQuery);
+  await expect(demo.getByRole("listitem").getByRole("button")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await summary.fill("Revised summary for this article");
+  await save.press("Enter");
+  await expect(
+    demo
+      .getByRole("status")
+      .filter({ hasText: /^(Article saved|Saved)/ })
+      .first(),
+  ).toBeVisible();
+  if (!site.fullscreen) await expect(title).toBeFocused();
+  await search.fill("missing-article-p473");
+  await expect(title).toHaveCount(0);
+  await expect(save).toHaveCount(0);
+  await search.fill(original);
+  await expect(title).toHaveValue(original);
+  await expect(summary).toHaveValue(text);
+  await search.fill(articleQuery);
+  await expect(summary).toHaveValue("Revised summary for this article");
+});
+
+test("CMS new article starts in the title and filtering preserves a draft", async ({ page }) => {
+  const demo = await openTemplate(page, "cms");
+  const title = demo.getByRole("textbox", { name: /^(Article )?title$/i });
+  const create = demo.getByRole("button", { name: /^New (post|article)$/ }).first();
+  await expect(create).toBeEnabled();
+  await create.press("Enter");
+  await expect(title).toBeFocused();
+  await expect(title).toBeInViewport();
+  await title.fill("New local draft");
+  const search = demo.getByRole("searchbox");
+  await search.fill(articleQuery);
+  if (site.fullscreen) {
+    await expect(title).toHaveCount(0);
+    await demo.getByRole("button", { name: "Clear filters" }).click();
+  } else {
+    await expect(title).toHaveValue(articleQuery);
+    await search.fill("New local draft");
+  }
+  await expect(title).toHaveValue("New local draft");
+});
+
+if (manager)
+  test("delete confirmation identifies records from both selected pages", async ({ page }) => {
+    const demo = await openTemplate(page, "data-manager");
+    const choose = async () => {
+      const checkbox = demo.locator("tbody").getByRole("checkbox").first();
+      const label = await checkbox.getAttribute("aria-label");
+      await checkbox.check();
+      return label.replace(/^Select /, "");
+    };
+    const first = await choose();
+    await demo.getByRole("button", { name: /^Next( page)?$/ }).press("Enter");
+    const second = await choose();
+    expect(second).not.toBe(first);
+    if (site.fullscreen) await demo.getByRole("button", { name: "Delete selected" }).click();
+    else {
+      await demo.getByRole("menuitem", { name: "Records" }).first().click();
+      await page.getByRole("menuitem", { name: /^Delete selected/ }).click();
+    }
+    const dialog = page.getByRole(site.fullscreen ? "dialog" : "alertdialog");
+    const rows = dialog.getByRole("listitem");
+    await expect(rows).toHaveCount(2);
+    for (const name of [first, second]) {
+      const row = rows.filter({ hasText: name });
+      await expect(row).toHaveText(/\(.+\)$/);
+    }
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(demo.locator("tbody").getByRole("checkbox").first()).toBeChecked();
+  });
+
+if (templateEntry("settings"))
+  test("settings return focus after discard and successful save", async ({ page }) => {
+    const demo = await openTemplate(page, "settings");
+    const field = demo.getByRole("textbox").first();
+    const initial = await field.inputValue();
+    await field.fill("Discard example");
+    await demo.getByRole("button", { name: "Discard changes" }).press("Enter");
+    await expect(field).toHaveValue(initial);
+    await expect(field).toBeFocused();
+    await field.fill("Save example");
+    const save = demo.getByRole("button", { name: /^Save changes/ });
+    await save.press("Enter");
+    await expect(
+      demo
+        .getByRole("status")
+        .filter({ hasText: /Profile saved|All changes saved/ })
+        .first(),
+    ).toBeVisible();
+    await expect(field).toHaveValue("Save example");
+    await expect(
+      site.fullscreen
+        ? demo.locator('button[aria-disabled="true"]').filter({ hasText: "Save changes" })
+        : field,
+    ).toBeFocused();
+  });
+
+test("blog search remains visible and returning from an article restores the archive", async ({
+  page,
+}) => {
+  const demo = await openTemplate(page, "blog");
+  const search = demo.getByRole("searchbox");
+  const sort = demo.getByRole("combobox");
+  const topic = site.fullscreen ? "Practice" : site.home === "/en" ? "Engineering" : "Design";
+  const query = site.fullscreen ? "review" : site.home === "/en" ? "keyboard" : "forms";
+  const topicButton = demo.getByRole("button", { name: topic, exact: true });
+  if (site.home === "/" && !site.fullscreen) {
+    await demo.getByRole("link", { name: "Search", exact: true }).click();
+    await expect(search).toBeFocused();
+    await expect
+      .poll(() =>
+        search.evaluate((el) => {
+          const rect = el.getBoundingClientRect();
+          return (
+            document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) === el
+          );
+        }),
+      )
+      .toBe(true);
+  }
+  await topicButton.click();
+  await sort.selectOption({ label: "Oldest first" });
+  await search.fill(query);
+  const articles = demo.getByRole("article");
+  await expect(articles).toHaveCount(1);
+  const selected = articles
+    .first()
+    .getByRole(site.fullscreen ? "button" : "link")
+    .first();
+  const heading = await selected.innerText();
+  const url = page.url();
+  await selected.press("Enter");
+  if (site.fullscreen) await demo.getByRole("button", { name: "Back to articles" }).click();
+  else {
+    await expect(page.getByRole("link", { name: "All posts", exact: true }).first()).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(url);
+  }
+  await expect(search).toHaveValue(query);
+  await expect(sort).toHaveValue("oldest");
+  await expect(topicButton).toHaveAttribute("aria-pressed", "true");
+  await expect(articles).toHaveCount(1);
+  await expect(selected).toHaveText(heading);
+});

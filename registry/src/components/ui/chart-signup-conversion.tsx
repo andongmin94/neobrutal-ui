@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Text, XAxis, YAxis } from "recharts";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -132,7 +132,28 @@ export default function ChartSignupConversion({
                 axisLine={false}
                 tickFormatter={(value) => number.format(Number(value))}
               />
-              <YAxis type="category" dataKey="stage" width={72} tickLine={false} axisLine={false} />
+              <YAxis
+                type="category"
+                dataKey="stage"
+                width={72}
+                tickLine={false}
+                axisLine={false}
+                tick={({ x, y, payload }) => (
+                  <Text
+                    x={x}
+                    y={y}
+                    textAnchor="end"
+                    verticalAnchor="middle"
+                    width={62}
+                    maxLines={1}
+                    breakAll
+                    style={{ fontSize: 12 }}
+                    fill="currentColor"
+                  >
+                    {payload.value}
+                  </Text>
+                )}
+              />
               <ChartTooltip
                 content={
                   <ChartTooltipContent

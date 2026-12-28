@@ -22,6 +22,7 @@ import {
   type CarouselApi,
 } from "@/components/ui/carousel";
 import { ChartContainer, ChartLegendContent, ChartTooltipContent } from "@/components/ui/chart";
+import ChartSignupConversion from "@/components/ui/chart-signup-conversion";
 import {
   Command,
   CommandEmpty,
@@ -650,6 +651,14 @@ const fixtures = {
   "command-empty": <EmptyCommandFixture />,
   switch: <SwitchFixture />,
   "alert-long": <LongAlertFixture />,
+  "chart-long-stages": (
+    <ChartSignupConversion
+      data={[
+        { stage: "AccountRegistrationStarted", people: 240 },
+        { stage: "이메일 인증 완료 고객", people: 186 },
+      ]}
+    />
+  ),
   "chart-html-props": <ChartHtmlPropsFixture />,
   "sonner-options": <SonnerFixture />,
 };

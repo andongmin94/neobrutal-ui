@@ -51,6 +51,31 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByTestId("badge-refs")).toHaveText("true");
 });
 
+test("long conversion stages fit the axis and retain their full labels in the tooltip and table", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(`${origin}?surface=chart-long-stages`);
+  const plot = page.locator("svg.recharts-surface[tabindex]").first();
+  const tick = plot.locator("text").filter({ hasText: /^Acc/ }).first();
+  await expect(tick).toBeVisible();
+  await expect
+    .poll(async () => {
+      const label = await tick.boundingBox();
+      const bounds = await plot.boundingBox();
+      return label!.x - bounds!.x;
+    })
+    .toBeGreaterThanOrEqual(-1);
+  await plot.focus();
+  const tip = page.locator(".recharts-tooltip-wrapper").first();
+  await expect(tip).toContainText("AccountRegistrationStarted");
+  await page.keyboard.press("ArrowDown");
+  await expect(tip).toContainText("이메일 인증 완료 고객");
+  await page.locator("summary").click();
+  await expect(page.locator("tbody")).toContainText("AccountRegistrationStarted");
+  await expect(page.locator("tbody")).toContainText("이메일 인증 완료 고객");
+});
+
 test("Badge merges the rendered link's handlers, styles and refs", async ({ page }) => {
   const link = page.getByRole("link", { name: "Published" });
   await expect(link).toHaveCSS("color", "rgb(200, 0, 0)");

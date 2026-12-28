@@ -154,10 +154,12 @@ export const columns: ColumnDef<typeof features, Payment>[] = [
     id: "select",
     header: ({ table }) => (
       <Checkbox
+        disabled={!table.getRowModel().rows.length}
         checked={table.getIsAllPageRowsSelected()}
         indeterminate={!table.getIsAllPageRowsSelected() && table.getIsSomePageRowsSelected()}
         onCheckedChange={(value) => table.toggleAllPageRowsSelected(value)}
         aria-label="Select all"
+        aria-description="Select all rows on the current page"
         className="size-8"
       />
     ),
@@ -229,6 +231,8 @@ export default function DataTableDemo({ data }: { data?: Payment[] }) {
     initialState: data === undefined ? { pagination: { pageIndex: 0, pageSize: 5 } } : undefined,
   });
 
+  const selected = table.getSelectedRowModel().rows.length;
+  const filteredSelected = table.getFilteredSelectedRowModel().rows.length;
   return (
     <div className="w-full font-base text-foreground">
       <div className="flex flex-col items-stretch gap-3 py-4 sm:flex-row sm:items-center">
@@ -319,12 +323,23 @@ export default function DataTableDemo({ data }: { data?: Payment[] }) {
         </Table>
       </div>
       <div className="flex flex-col items-start gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex-1 text-sm">
-          {table.getFilteredSelectedRowModel().rows.length} of{" "}
-          {table.getFilteredRowModel().rows.length} row(s) selected.
+        <div className="flex flex-1 flex-wrap items-center gap-2 text-sm">
+          <output>
+            {filteredSelected} of {table.getFilteredRowModel().rows.length} row(s) selected.
+            {selected > filteredSelected &&
+              ` ${selected - filteredSelected} more selected outside this filter.`}
+          </output>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={!selected}
+            onClick={() => table.resetRowSelection()}
+          >
+            Clear selection
+          </Button>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <span className="text-sm">
+          <span className="text-sm" aria-live="polite">
             Page {table.getPageCount() ? table.state.pagination.pageIndex + 1 : 0} of{" "}
             {table.getPageCount()}
           </span>
@@ -332,6 +347,8 @@ export default function DataTableDemo({ data }: { data?: Payment[] }) {
             variant="noShadow"
             size="sm"
             onClick={() => table.previousPage()}
+            focusableWhenDisabled
+            className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
             disabled={!table.getCanPreviousPage()}
           >
             Previous
@@ -340,6 +357,8 @@ export default function DataTableDemo({ data }: { data?: Payment[] }) {
             variant="noShadow"
             size="sm"
             onClick={() => table.nextPage()}
+            focusableWhenDisabled
+            className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
             disabled={!table.getCanNextPage()}
           >
             Next

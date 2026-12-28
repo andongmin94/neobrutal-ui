@@ -434,8 +434,9 @@ export default function CmsTemplate({
     setStatusFilter("all");
 
     window.requestAnimationFrame(() => {
-      titleInputRef.current?.focus();
+      titleInputRef.current?.focus({ preventScroll: true });
       titleInputRef.current?.select();
+      titleInputRef.current?.scrollIntoView({ block: "center" });
     });
   };
 
