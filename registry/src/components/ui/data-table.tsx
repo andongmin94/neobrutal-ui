@@ -108,12 +108,14 @@ function PaymentActions({ payment }: { payment: Payment }) {
             <Button
               variant="noShadow"
               className="size-8 p-0"
-              disabled={copy === "pending"}
+              aria-disabled={copy === "pending" || undefined}
               aria-busy={copy === "pending" || undefined}
             />
           }
         >
-          <span className="sr-only">Open menu</span>
+          <span className="sr-only">
+            Open menu for payment {payment.id} from {payment.email}
+          </span>
           <MoreHorizontal />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
@@ -167,7 +169,7 @@ export const columns: ColumnDef<typeof features, Payment>[] = [
       <Checkbox
         checked={row.getIsSelected()}
         onCheckedChange={(value) => row.toggleSelected(!!value)}
-        aria-label="Select row"
+        aria-label={`Select row for payment ${row.original.id} from ${row.original.email}`}
         className="size-8"
       />
     ),

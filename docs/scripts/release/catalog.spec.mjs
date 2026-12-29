@@ -381,6 +381,10 @@ test("select commits a new value and closes its popup", async ({ page }) => {
       await expect
         .poll(() => popup.evaluate((el) => el.contains(document.activeElement)))
         .toBe(true);
+      if (key === "Escape") {
+        await withLongLabel(popup.getByRole("option").first());
+        await expectPopupFits(popup);
+      }
       const last = popup.getByRole("option").last();
       const wanted = (await last.innerText()).trim();
       expect(wanted).not.toBe(before);
@@ -436,6 +440,93 @@ test("tabs expose selected state and a reachable panel after keyboard navigation
   await expect(preview.getByRole("tabpanel").first()).toBeVisible();
   expect(errors).toEqual([]);
 });
+async function expectPopupFits(popup) {
+  await expect(popup).toBeVisible();
+  await expect
+    .poll(() =>
+      popup.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return (
+          r.left >= -1 &&
+          r.right <= innerWidth + 1 &&
+          r.top >= -1 &&
+          r.bottom <= innerHeight + 1 &&
+          el.scrollWidth <= el.clientWidth + 1 &&
+          (el.scrollHeight <= el.clientHeight + 1 ||
+            ["auto", "scroll"].includes(getComputedStyle(el).overflowY))
+        );
+      }),
+    )
+    .toBe(true);
+}
+
+for (const name of ["popover", "hover-card"]) {
+  test(name + " keeps all its content reachable on a short screen", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 480 });
+    const { preview, errors } = await open(page, components.get(name));
+    const trigger = preview.getByRole(name === "popover" ? "button" : "link").first();
+    await trigger.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    if (name === "popover") await trigger.press("Enter");
+    else await trigger.hover();
+    const popup = page.locator('[data-slot="' + name + '-content"]').first();
+    await expectPopupFits(popup);
+    await page.keyboard.press("Escape");
+    await expect(popup).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+}
+
+test("Command keeps both the input and the last result visible in landscape", async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  const { preview, errors } = await open(page, components.get("command"));
+  const trigger = preview.getByRole("button").first();
+  const dialog = await trigger.count();
+  if (dialog) await trigger.press("Enter");
+  const command = dialog ? page.getByRole("dialog") : preview;
+  const input = command.getByRole("combobox");
+  await input.press("End");
+  const last = command.getByRole("option").last();
+  await expect(last).toHaveAttribute("aria-selected", "true");
+  await expect(last).toBeInViewport({ ratio: 0.98 });
+  await expect(input).toBeInViewport({ ratio: 0.98 });
+  expect(errors).toEqual([]);
+});
+
+// Exercise the live component styles with a consumer label while keeping icons and shortcuts.
+async function withLongLabel(item) {
+  await item.evaluate((el) => {
+    const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (text.nextNode()) {
+      if (!text.currentNode.data.trim()) continue;
+      text.currentNode.data = "northstar_preview_branch_merged_revision_26836568021";
+      return;
+    }
+    throw new Error("Expected a text label");
+  });
+  await expect
+    .poll(() => item.evaluate((el) => el.scrollWidth - el.clientWidth))
+    .toBeLessThanOrEqual(1);
+}
+
+for (const name of ["dropdown-menu", "context-menu", "tooltip"]) {
+  test(name + " wraps long labels inside a narrow viewport", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    const { preview, errors } = await open(page, components.get(name));
+    const trigger =
+      name === "context-menu"
+        ? preview.locator('[data-slot="context-menu-trigger"]').first()
+        : preview.getByRole("button").first();
+    await trigger.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    if (name === "tooltip") await trigger.hover();
+    else await trigger.press(name === "context-menu" ? "Shift+F10" : "Enter");
+    const popup = page.locator('[data-slot="' + name + '-content"]').first();
+    await expect(popup).toBeVisible();
+    await withLongLabel(name === "tooltip" ? popup : popup.getByRole("menuitem").first());
+    await expectPopupFits(popup);
+    expect(errors).toEqual([]);
+  });
+}
+
 for (const [name, role] of [
   ["popover", "dialog"],
   ["dropdown-menu", "menu"],
@@ -445,20 +536,7 @@ for (const [name, role] of [
     const trigger = preview.getByRole("button").first();
     await trigger.press("Enter");
     const popup = page.getByRole(role).first();
-    await expect(popup).toBeVisible();
-    await expect
-      .poll(() =>
-        popup.evaluate((el) => {
-          const r = el.getBoundingClientRect();
-          return (
-            r.left >= -1 &&
-            r.right <= window.innerWidth + 1 &&
-            r.top >= -1 &&
-            r.bottom <= window.innerHeight + 1
-          );
-        }),
-      )
-      .toBe(true);
+    await expectPopupFits(popup);
     if (role === "menu") {
       await page.keyboard.press("ArrowDown");
       await expect

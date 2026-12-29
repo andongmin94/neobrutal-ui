@@ -18,7 +18,12 @@ for (const denied of [false, true]) {
     await page.goto("/docs/data-table");
     const preview = page.locator('.component-preview[data-component="data-table"]').first();
     const row = preview.locator("tbody tr").first();
-    await row.getByRole("button", { name: "Open menu", exact: true }).click();
+    await row
+      .getByRole("button", {
+        name: "Open menu for payment m5gr84i9 from ken99@yahoo.com",
+        exact: true,
+      })
+      .click();
     const menu = page.getByRole("menu");
     await expect(menu.getByRole("menuitem")).toHaveCount(1);
     await menu.getByRole("menuitem", { name: "Copy payment ID", exact: true }).click();

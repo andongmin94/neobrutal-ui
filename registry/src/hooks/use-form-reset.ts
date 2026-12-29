@@ -40,7 +40,7 @@ export function useFormReset<T extends HTMLElement>(
 
   React.useEffect(() => {
     const node = element.current;
-    if (controlled || !node) return;
+    if (controlled || !node || formId === "") return;
     // A form associated by ID can mount or be replaced after this control.
     const target = formId === undefined ? node.closest("form") : node.getRootNode();
     if (!target) return;

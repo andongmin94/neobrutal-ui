@@ -60,6 +60,8 @@ test("external form owners can mount after their fields and reset only their own
   await page.getByRole("radio", { name: "right" }).press("Space");
   const edited = { size: "34", code: "198", plan: "pro" };
   await expect.poll(values).toEqual(edited);
+  const detached = page.getByRole("slider", { name: "Detached" });
+  await detached.press("ArrowLeft");
   await button("Unrelated").press("Enter");
   await button("Redraw 0").press("Enter");
   await expect(button("Redraw 1")).toBeVisible();
@@ -69,8 +71,24 @@ test("external form owners can mount after their fields and reset only their own
   await button("Redraw 1").press("Enter");
   await expect(button("Redraw 2")).toBeVisible();
   await expect(page.getByRole("radio", { name: "left" })).toBeChecked();
-  await expect(page.getByRole("slider")).toHaveValue("33");
+  await expect(page.getByRole("slider", { name: "Size" })).toHaveValue("33");
+  await expect(detached).toHaveValue("59");
   expect(await values()).toEqual(initial);
+});
+
+test("command dividers stay decorative and keyboard navigation crosses groups", async ({
+  page,
+}) => {
+  await mount(page, "ActionList");
+  const list = page.getByRole("listbox");
+  await expect(list.getByRole("option")).toHaveCount(2);
+  await expect(list.locator('[data-slot="command-separator"]')).toHaveCount(1);
+  await expect(list.getByRole("separator")).toHaveCount(0);
+  const input = page.getByRole("combobox");
+  await input.press("End");
+  const last = list.getByRole("option", { name: "Save" });
+  await expect(last).toHaveAttribute("aria-selected", "true");
+  await expect(input).toHaveAttribute("aria-activedescendant", await last.getAttribute("id"));
 });
 
 test("disabled menu buttons block pointer and keyboard opening while remaining focusable", async ({
@@ -148,6 +166,80 @@ test("CMS selection reaches the editor, rejects blank titles and retains the act
   await expect(title).toHaveValue("Entry 2");
   await expect(search).toBeFocused();
 });
+
+if (!hasNumberField) {
+  test("payment actions identify their row and keep focus during a delayed copy", async ({
+    page,
+  }) => {
+    await mount(page, "Payments");
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          writeText: (id) =>
+            new Promise((resolve) => {
+              window.copyId = id;
+              window.finishCopy = resolve;
+            }),
+        },
+      });
+    });
+    const row = page.getByRole("row").filter({ hasText: "ken99@yahoo.com" });
+    const action = row.getByRole("button", { name: /m5gr84i9/ });
+    await expect(row.getByRole("checkbox")).toHaveAccessibleName(/m5gr84i9/);
+    await action.press("Enter");
+    await page.getByRole("menuitem", { name: "Copy payment ID" }).press("Enter");
+    await expect(action).toBeDisabled();
+    await expect(action).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    expect(await page.evaluate(() => window.copyId)).toBe("m5gr84i9");
+    await page.evaluate(() => window.finishCopy());
+    await expect(action).toBeEnabled();
+    await expect(action).toBeFocused();
+    await expect(row.getByRole("status")).toHaveText("Copied payment ID.");
+  });
+}
+
+if (hasNumberField) {
+  for (const example of ["PendingEditor", "PendingSettings", "PendingRecords"]) {
+    test(
+      example + " keeps focus during a save, a rejection and a retry via Enter",
+      async ({ page }) => {
+        await mount(page, example);
+        const record = example === "PendingRecords";
+        if (record) await page.getByRole("button", { name: "Edit Alpha" }).press("Enter");
+        const form = page
+          .locator("form")
+          .filter({ has: page.locator('button[type="submit"]') })
+          .first();
+        const field = form.getByRole("textbox").first();
+        const save = form.locator('button[type="submit"]').first();
+        await field.fill("Changed");
+        await save.press("Enter");
+        await expect(save).toBeDisabled();
+        await expect(save).toBeFocused();
+        await page.keyboard.press("Enter");
+        expect(await page.evaluate(() => window.attempts)).toBe(1);
+        await page.evaluate(() => window.failSave());
+        await expect(save).toBeEnabled();
+        await expect(save).toBeFocused();
+        await expect(field).toHaveValue("Changed");
+        await field.press("Enter");
+        await expect.poll(() => page.evaluate(() => window.attempts)).toBe(2);
+        await expect(glass ? field : save).toBeFocused();
+        await page.evaluate(() => window.completeSave());
+        if (record) {
+          await expect(page.getByRole("button", { name: "Edit Changed" })).toBeFocused();
+        } else {
+          await expect(save).toBeDisabled();
+          await expect(field).toBeEditable();
+          await expect(field).toBeFocused();
+        }
+      },
+    );
+  }
+}
 
 test("a removed blog topic stays cleared after the posts are refreshed again", async ({ page }) => {
   await mount(page, "Topics");
@@ -265,7 +357,15 @@ if (hasNumberField) {
     const button = (name) => page.getByRole("button", { name, exact: true });
     await page.getByRole("checkbox", { name: "Select Beta" }).press("Space");
     await expect(page.getByRole("checkbox", { name: "Select Beta" })).toBeChecked();
-    await button("Edit Alpha").press("Enter");
+    const unrelated = page.getByRole("checkbox", { name: "Select Gamma" });
+    await unrelated.press("Space");
+    await expect(unrelated).toBeFocused();
+    const edit = button("Edit Alpha");
+    await edit.press("Enter");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(edit).toBeFocused();
+    await edit.press("Enter");
     await page
       .getByRole("textbox", { name: glass ? "Record name" : "Title", exact: true })
       .fill("Revised");
@@ -274,6 +374,8 @@ if (hasNumberField) {
     await expect(button("Edit Alpha")).toHaveCount(0);
     await expect(button("Edit Beta")).toHaveCount(0);
     await expect(page.getByRole("checkbox", { name: "Select Revised" })).not.toBeChecked();
+    await expect(unrelated).toBeChecked();
+    await unrelated.press("Space");
     if (glass) await expect(button("Delete selected")).toBeDisabled();
     await page.getByRole("checkbox", { name: "Select Revised" }).press("Space");
     await expect(page.getByRole("checkbox", { name: "Select Revised" })).toBeChecked();

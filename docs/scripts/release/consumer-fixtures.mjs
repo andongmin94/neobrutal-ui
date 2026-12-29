@@ -16,6 +16,8 @@ export const source = `
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "${ui}/input-otp";
+import { Command, CommandInput, CommandList, CommandGroup, CommandItem, CommandSeparator } from "${ui}/command";
+${!hasNumberField ? `import Payments from "${ui}/data-table";` : glass ? `import { SettingsTemplate as Settings } from "${ui}/templates/template-settings";` : 'import { SettingsPanel as Settings } from "@/components/blocks/settings-panel";'}
 import { Slider } from "${ui}/slider";
 import { Checkbox } from "${ui}/checkbox";
 import { Switch } from "${ui}/switch";
@@ -224,11 +226,23 @@ function Connected() {
     <RadioGroup defaultValue="left" {...groupProps}>
       {ready && ["left","right"].map(value => <RadioGroupItem {...itemProps} key={value} value={value} aria-label={value}/>)}
     </RadioGroup>
+    <Slider form="" defaultValue={[60]} aria-label="Detached"/>
     <form><button type="reset">Unrelated</button></form>
     <button onClick={()=>show(true)}>Connect</button>
     {ready && <form id="profile"><button type="reset">Reset profile</button></form>}
     <button onClick={redraw}>Redraw {revision}</button>
   </>;
+}
+
+function ActionList() {
+  return <Command>
+    <CommandInput aria-label="Actions" placeholder="Filter actions" />
+    <CommandList>
+      <CommandGroup heading="Edit"><CommandItem>Undo</CommandItem></CommandGroup>
+      <CommandSeparator />
+      <CommandGroup heading="File"><CommandItem>Save</CommandItem></CommandGroup>
+    </CommandList>
+  </Command>;
 }
 
 function MenuActions() {
@@ -246,12 +260,12 @@ function MenuActions() {
   </>;
 }
 
-function Editor() {
+function Editor({onSave}) {
   const posts = Array.from({length:18},(_,index)=>({
     id:"p"+index, title:"Entry "+index, summary:"Notes", description:"Notes", body:"Intro",
     status:"${glass ? "Draft" : "draft"}", updatedLabel:"Today"
   }));
-  return <CMS ${glass ? "initialArticles" : "initialPosts"}={posts}/>;
+  return <CMS ${glass ? "initialArticles" : "initialPosts"}={posts} onSave={onSave}/>;
 }
 
 function Topics() {
@@ -387,11 +401,25 @@ function Ticker() {
   </form>;
 }
 
-function Records() {
+function holdSave(draft) {
+  window.attempts = (window.attempts ?? 0) + 1;
+  return new Promise((resolve,reject) => {
+    window.completeSave = () => resolve(draft);
+    window.failSave = () => reject(Error("Retry"));
+  });
+}
+const PendingEditor = () => <Editor onSave={holdSave}/>;
+const PendingRecords = () => <Records onSave={holdSave}/>;
+const PendingSettings = () => <Settings
+  initialValues={{name:"Alex", displayName:"Alex",projectUpdates:true, email:"alex@example.com",bio:"About me",notifications:true,weeklyDigest:false}}
+  onSave={holdSave}
+/>;
+
+function Records({onSave = async draft=>({...draft,id:"k1"})}) {
   const records = ["Alpha","Beta","Gamma"].map((name,i) => ({
     id:"k"+i, name, title:name, owner:"Mina", status:"${glass ? "Active" : "active"}", dueDate:"2026-11-05",updated:"2026-11-05"
   }));
-  return <DataManagerTemplate initialRecords={records} onSave={async draft=>({...draft,id:"k1"})}/>;
+  return <DataManagerTemplate initialRecords={records} onSave={onSave}/>;
 }`
     : ""
 }
@@ -433,8 +461,8 @@ ${
 }
 const Example = {
   Controls, Guards, Controlled, Actions, Slides, Archive, Timings, Codes, Report,
-  Plans, Shortcuts, Activity, Latency, Totals, Connected, MenuActions, Topics, Editor,
-  ${hasNumberField ? "Ticker, Records, SearchSelection, DueDate," : ""}
+  Plans, Shortcuts, Activity, Latency, Totals, Connected, ActionList, MenuActions, Topics, Editor,
+  ${hasNumberField ? "Ticker, Records, SearchSelection, DueDate, PendingEditor, PendingSettings, PendingRecords," : "Payments,"}
   ${glass ? "Inquiry, Dates, Traffic," : ""}
   ${nativeSelect ? "" : "Allocation, Funnel,"}
 }[document.body.dataset.example];

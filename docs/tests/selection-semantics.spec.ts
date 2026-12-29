@@ -151,7 +151,10 @@ test("data table distinguishes empty, mixed and fully selected checkboxes", asyn
   await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
   const preview = page.locator('.component-preview[data-component="data-table"]').first();
   const all = preview.getByRole("checkbox", { name: "Select all", exact: true });
-  const rows = preview.getByRole("checkbox", { name: "Select row", exact: true });
+  const rows = preview.getByRole("checkbox", { name: /^Select row for payment / });
+  await expect(rows.first()).toHaveAccessibleName(
+    "Select row for payment m5gr84i9 from ken99@yahoo.com",
+  );
   await expect(rows).toHaveCount(5);
   await expect(all).toHaveAttribute("aria-checked", "false");
   await expect(all.locator("svg")).toBeHidden();
