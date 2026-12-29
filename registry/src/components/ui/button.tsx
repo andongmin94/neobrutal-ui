@@ -10,15 +10,14 @@ function Button({
   className,
   variant = "default",
   size = "default",
-  "aria-disabled": ariaDisabled,
   onClickCapture,
   ...props
 }: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+  const ariaDisabled = props["aria-disabled"];
   const blocked = ariaDisabled === true || ariaDisabled === "true";
   return (
     <ButtonPrimitive
       data-slot="button"
-      aria-disabled={ariaDisabled}
       onClickCapture={
         blocked
           ? (event) => {
