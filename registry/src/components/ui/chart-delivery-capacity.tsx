@@ -31,7 +31,11 @@ const config = {
   delivered: { label: "Delivered", color: "var(--chart-1)" },
   variance: { label: "Delivered minus planned", color: "var(--chart-2)" },
 } satisfies ChartConfig;
-const signed = (value: number) => `${value > 0 ? "+" : ""}${value}`;
+const count = new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 }).format;
+const signed = new Intl.NumberFormat("en-US", {
+  maximumFractionDigits: 6,
+  signDisplay: "exceptZero",
+}).format;
 
 export type DeliveryCapacityPoint = { sprint: string; planned: number; delivered: number };
 
@@ -92,8 +96,8 @@ export default function ChartDeliveryCapacity({
         </div>
         <dl className="grid gap-4 border-y-2 border-border py-4 sm:grid-cols-3" aria-live="polite">
           {[
-            ["Planned items", planned],
-            ["Delivered items", delivered],
+            ["Planned items", count(planned)],
+            ["Delivered items", count(delivered)],
             ["Net variance", signed(delivered - planned)],
           ].map(([label, value]) => (
             <div key={label}>
@@ -123,14 +127,17 @@ export default function ChartDeliveryCapacity({
                 domain={variance ? [-extent, extent] : [0, supplied ? "auto" : 48]}
                 tickLine={false}
                 axisLine={false}
-                allowDecimals={false}
+                allowDecimals={data.some(
+                  (row) => !Number.isInteger(row.planned) || !Number.isInteger(row.delivered),
+                )}
+                tickFormatter={count}
               />
               <ReferenceLine y={0} stroke="var(--foreground)" strokeWidth={2} />
               <ChartTooltip
                 content={
                   <ChartTooltipContent
                     formatter={(value, name) =>
-                      `${config[name as keyof typeof config]?.label ?? name}: ${Number(value)} items`
+                      `${config[name as keyof typeof config]?.label ?? name}: ${name === "variance" ? signed(Number(value)) : count(Number(value))} items`
                     }
                   />
                 }
@@ -199,8 +206,8 @@ export default function ChartDeliveryCapacity({
                   <th scope="row" className="py-3 pr-2">
                     {row.sprint}
                   </th>
-                  <td>{row.planned}</td>
-                  <td>{row.delivered}</td>
+                  <td>{count(row.planned)}</td>
+                  <td>{count(row.delivered)}</td>
                   <td>{signed(row.variance)}</td>
                 </tr>
               ))}

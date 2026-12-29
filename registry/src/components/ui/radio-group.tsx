@@ -8,17 +8,13 @@ import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
 import { cn } from "@/lib/utils";
 
 function RadioGroup({ className, ...props }: RadioGroupPrimitive.Props<string>) {
-  const reset = useFormReset<HTMLInputElement>(
-    props.value !== undefined,
-    props.inputRef,
-    props.form,
-  );
+  const reset = useFormReset<HTMLDivElement>(props.value !== undefined, props.ref, props.form);
   return (
     <RadioGroupPrimitive
       data-slot="radio-group"
       key={reset.key}
       {...props}
-      inputRef={reset.ref}
+      ref={reset.ref}
       className={(state) =>
         cn("grid gap-2", typeof className === "function" ? className(state) : className)
       }

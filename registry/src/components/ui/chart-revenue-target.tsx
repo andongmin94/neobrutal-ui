@@ -34,6 +34,11 @@ const money = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
 });
 
+// Round each displayed amount to USD cents before summing or comparing it.
+const decimal = new Intl.NumberFormat("en-US", { useGrouping: false, maximumFractionDigits: 2 })
+  .format;
+const cents = (amount: number) => Math.round(Number(decimal(amount)) * 100);
+
 export type RevenueTargetPoint = { week: string; revenue: number; target: number };
 
 export default function ChartRevenueTarget({
@@ -42,14 +47,24 @@ export default function ChartRevenueTarget({
   data?: readonly RevenueTargetPoint[];
 }) {
   const [range, setRange] = useState("4");
-  const data = (supplied ?? weeks.slice(-Number(range))).filter(
-    (row) => Number.isFinite(row.revenue) && Number.isFinite(row.target),
-  );
+  const data = (supplied ?? weeks.slice(-Number(range)))
+    .filter((row) => Number.isFinite(row.revenue) && Number.isFinite(row.target))
+    .map(({ week, revenue, target }) => {
+      const revenueCents = cents(revenue);
+      const targetCents = cents(target);
+      return {
+        week,
+        revenue: revenueCents / 100,
+        target: targetCents / 100,
+        revenueCents,
+        targetCents,
+      };
+    });
   if (!data.length) return <p role="status">No revenue data.</p>;
-  const revenue = data.reduce((total, row) => total + row.revenue, 0);
-  const target = data.reduce((total, row) => total + row.target, 0);
+  const revenue = data.reduce((total, row) => total + row.revenueCents, 0);
+  const target = data.reduce((total, row) => total + row.targetCents, 0);
   const gap = revenue - target;
-  const belowTarget = data.filter((row) => row.revenue < row.target).length;
+  const belowTarget = data.filter((row) => row.revenueCents < row.targetCents).length;
 
   return (
     <Card className="h-full min-w-0 [overflow-wrap:anywhere]" data-chart-recipe="revenue">
@@ -79,9 +94,12 @@ export default function ChartRevenueTarget({
         </div>
         <dl className="grid gap-4 border-y-2 border-border py-4 sm:grid-cols-3" aria-live="polite">
           {[
-            ["Revenue", money.format(revenue)],
-            ["Target", money.format(target)],
-            ["Variance", `${gap >= 0 ? "+" : "−"}${money.format(Math.abs(gap))}`],
+            ["Revenue", money.format(revenue / 100)],
+            ["Target", money.format(target / 100)],
+            [
+              "Variance",
+              `${gap > 0 ? "+" : gap < 0 ? "−" : ""}${money.format(Math.abs(gap) / 100)}`,
+            ],
           ].map(([label, value]) => (
             <div key={label}>
               <dt className="text-xs text-foreground/75">{label}</dt>
@@ -164,7 +182,7 @@ export default function ChartRevenueTarget({
                     </th>
                     <td className="pr-3">{money.format(row.revenue)}</td>
                     <td className="pr-3">{money.format(row.target)}</td>
-                    <td>{money.format(row.revenue - row.target)}</td>
+                    <td>{money.format((row.revenueCents - row.targetCents) / 100)}</td>
                   </tr>
                 ))}
               </tbody>

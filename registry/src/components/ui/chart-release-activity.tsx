@@ -37,10 +37,16 @@ export default function ChartReleaseActivity({
   data?: readonly ReleaseActivityPoint[];
 }) {
   const [view, setView] = useState("count");
-  const [range, setRange] = useState("6");
-  const data = (releases ?? sample)
-    .slice(-Number(range))
-    .filter((row) => Number.isFinite(row.installs) && Number.isFinite(row.updates));
+  const [range, setRange] = useState("all");
+  const valid = (releases ?? sample).filter(
+    (row) =>
+      Number.isSafeInteger(row.installs) &&
+      row.installs >= 0 &&
+      Number.isSafeInteger(row.updates) &&
+      row.updates >= 0,
+  );
+  const data = range === "3" ? valid.slice(-3) : valid;
+  if (!data.length) return <p role="status">No release activity.</p>;
   const installs = data.reduce((total, row) => total + row.installs, 0);
   const updates = data.reduce((total, row) => total + row.updates, 0);
   const total = installs + updates;
@@ -70,15 +76,17 @@ export default function ChartReleaseActivity({
               { value: "share", label: "Share of each release" },
             ]}
           />
-          <ChartSelect
-            label="Release period"
-            value={range}
-            onValueChange={setRange}
-            options={[
-              { value: "6", label: "All 6 releases" },
-              { value: "3", label: "Latest 3 releases" },
-            ]}
-          />
+          {valid.length > 3 && (
+            <ChartSelect
+              label="Release period"
+              value={range}
+              onValueChange={setRange}
+              options={[
+                { value: "all", label: `All ${valid.length} releases` },
+                { value: "3", label: "Latest 3 releases" },
+              ]}
+            />
+          )}
         </div>
         <dl className="grid gap-4 border-y-2 border-border py-4 sm:grid-cols-3" aria-live="polite">
           {[

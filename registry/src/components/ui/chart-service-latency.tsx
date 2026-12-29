@@ -46,15 +46,19 @@ export type ServiceLatencyPoint = { day: string; p50: number; p95: number };
 
 export default function ChartServiceLatency({
   data: supplied,
-  budgetMs: budget = 300,
+  budgetMs: limit = 300,
 }: {
   data?: readonly ServiceLatencyPoint[];
   budgetMs?: number;
 }) {
   const [service, setService] = useState<keyof typeof samples>("API");
+  const budget = Number.isFinite(limit) && limit >= 0 ? limit : 300;
   const data = (
     supplied ?? samples[service].map(([p50, p95], index) => ({ day: days[index], p50, p95 }))
-  ).filter((row) => Number.isFinite(row.p50) && Number.isFinite(row.p95));
+  ).filter(
+    (row) =>
+      Number.isFinite(row.p50) && row.p50 >= 0 && Number.isFinite(row.p95) && row.p95 >= row.p50,
+  );
   if (!data.length) return <p role="status">No latency data.</p>;
   const breaches = data.filter((row) => row.p95 > budget);
   const worst = data.reduce((max, row) => Math.max(max, row.p95), 0);

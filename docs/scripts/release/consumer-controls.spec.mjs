@@ -7,11 +7,12 @@ const glass = Boolean(site.fullscreen);
 const hasNumberField = entries.some((entry) => entry.name === "number-field");
 const nativeSelect = hasNumberField && !glass;
 const ui = glass ? "@/components/liquid-glass" : "@/components/ui";
-const chart = glass
-  ? '{ ChartBuildDuration as Duration } from "@/components/liquid-glass/charts/chart-build-duration"'
-  : hasNumberField
-    ? '{ BuildDurationChart as Duration } from "@/components/blocks/build-duration-chart"'
-    : 'Duration from "@/components/ui/chart-build-duration"';
+function chartImport(name, slug) {
+  if (glass) return `import { Chart${name} as ${name} } from "${ui}/charts/chart-${slug}";`;
+  if (nativeSelect)
+    return `import { ${name}Chart as ${name} } from "@/components/blocks/${slug}-chart";`;
+  return `import ${name} from "${ui}/chart-${slug}";`;
+}
 
 // Compile the same small consumer in memory against the installable sources, without docs state.
 const source = `
@@ -26,13 +27,16 @@ import { Select, SelectItem${nativeSelect ? "" : ",SelectTrigger,SelectValue,Sel
 import { PaginationPrevious, PaginationNext } from "${ui}/pagination";
 import { Button } from "${ui}/button";
 import { Carousel, CarouselContent, CarouselItem, CarouselNext } from "${ui}/carousel";
-import ${
-  glass
-    ? '{ ChartInstallDiagnostics as Trace } from "@/components/liquid-glass/charts/chart-install-diagnostics"'
-    : hasNumberField
-      ? '{ InstallDiagnosticsChart as Trace } from "@/components/blocks/install-diagnostics-chart"'
-      : 'Trace from "@/components/ui/chart-install-diagnostics"'
-};
+import { SidebarProvider } from "${ui}/sidebar";
+${chartImport("BuildDuration", "build-duration")}
+${chartImport("InstallDiagnostics", "install-diagnostics")}
+${chartImport("ReleaseActivity", "release-activity")}
+${chartImport("ServiceLatency", "service-latency")}
+${chartImport("DeliveryCapacity", "delivery-capacity")}
+${nativeSelect ? "" : chartImport("RevenueTarget", "revenue-target")}
+${hasNumberField ? `import { Marquee } from "${ui}/marquee";` : ""}
+${nativeSelect ? 'import { DataManager as DataManagerTemplate } from "@/components/blocks/data-manager";' : ""}
+${glass ? `import { PortfolioTemplate } from "${ui}/templates/template-portfolio";` : ""}
 ${
   glass
     ? ""
@@ -40,7 +44,6 @@ ${
       ? 'import { Blog as BlogTemplate } from "@/components/blocks/blog";'
       : 'import BlogTemplate from "@/blocks/templates/blog-template";'
 }
-import ${chart};
 ${
   hasNumberField
     ? `
@@ -199,20 +202,108 @@ function Archive() {
   return <BlogTemplate posts={posts}/>;
 }
 
+function Plans() {
+  const [loaded, setLoaded] = React.useState(false);
+  const [renders, redraw] = React.useReducer(n => n + 1, 0);
+  return <form>
+    <RadioGroup name="plan" defaultValue="free" aria-label="Plan">
+      {loaded && <>
+        <RadioGroupItem value="free" aria-label="Free"/>
+        <RadioGroupItem value="pro" aria-label="Pro"/>
+      </>}
+    </RadioGroup>
+    <RadioGroup defaultValue="left" aria-label="Layout">
+      <RadioGroupItem value="left" aria-label="Left"/>
+      <RadioGroupItem value="right" aria-label="Right"/>
+    </RadioGroup>
+    <button type="button" onClick={()=>setLoaded(true)}>Load plans</button>
+    <button type="reset">Reset</button>
+    <button type="button" onClick={redraw}>Redraw {renders}</button>
+  </form>;
+}
+
+function Shortcuts() {
+  const [calls, toggle] = React.useReducer(n => n + 1, 0);
+  return <SidebarProvider onOpenChange={toggle}><button>Project</button><output>{calls}</output></SidebarProvider>;
+}
+
+function Activity() {
+  const [size, setSize] = React.useState(2);
+  const valid = Array.from({length:size}, (_, i) => ({release:"v"+(i+1), installs:i+1, updates:0}));
+  const invalid = [[-1,4],[10,-2],[0.5,1],[2,NaN],[Infinity,2]].map(([installs,updates],i) =>
+    ({release:"bad"+i,installs,updates}));
+  return <>
+    <button onClick={()=>setSize(9)}>Load history</button>
+    <button onClick={()=>setSize(0)}>Clear history</button>
+    <ReleaseActivity data={[...valid, ...invalid]}/>
+  </>;
+}
+
+function Latency() {
+  const [empty, clear] = React.useState(false);
+  const pairs = [[0,0],[10,45],[-1,40],[15,-2],[700,100],[NaN,10],[10,Infinity]];
+  const times = pairs.map(([p50,p95],i) => ({label:"Day"+i,day:"Day"+i,p50,p95,p50Ms:p50,p95Ms:p95}));
+  return <>
+    <button onClick={()=>clear(true)}>Clear samples</button>
+    <ServiceLatency data={empty ? times.slice(2) : times} budgetMs={40}/>
+  </>;
+}
+
+function Totals() {
+  const work = [[0.3,0.4],[1.4,1.3]].map(([planned,delivered],i) =>
+    ({planned,delivered,sprint:"S"+i,period:"S"+i}));
+  return <>
+    <div id="work"><DeliveryCapacity data={work}/></div>
+    ${
+      nativeSelect
+        ? ""
+        : `<div id="sales"><RevenueTarget data={[[0.3,0.1],[0,0.2]].map(([revenue,target],i) =>
+      ({revenue,target,week:"W"+i,label:"W"+i}))}/></div>`
+    }
+  </>;
+}
+
+${
+  hasNumberField
+    ? `
+function Ticker() {
+  return <form>
+    <Marquee items={[<a key="a" id="news" href="#news">News</a>, <input key="b" aria-label="Region" name="region" defaultValue="north"/>]}/>
+    <Marquee items={["News","Updates"]}/>
+  </form>;
+}
+
+function Records() {
+  const records = ["Alpha","Beta","Gamma"].map((name,i) => ({
+    id:"k"+i, name, title:name, owner:"Mina", status:"${glass ? "Active" : "active"}", dueDate:"2026-11-05",updated:"2026-11-05"
+  }));
+  return <DataManagerTemplate initialRecords={records} onSave={async draft=>({...draft,id:"k1"})}/>;
+}`
+    : ""
+}
+${
+  glass
+    ? `function Inquiry() {
+  const [sent, setSent] = React.useState(0);
+  return <><PortfolioTemplate onInquiry={()=>setSent(n => n+1)}/><output id="sent">{sent}</output></>;
+}`
+    : ""
+}
+
 function Timings() {
   const pairs = [[1,2],[-1,1],[NaN,4],[2,Infinity],[2,-1],[0,0]].map(([cold,warm],i) =>
     ({build:"CI"+i,label:"CI"+i,cold,warm,coldSeconds:cold,cachedSeconds:warm}));
   const trace = [0.1,-1,NaN,Infinity,0.2,0].map((durationMs,i)=>({stage:"Step"+i, durationMs}));
   return <>
-    <div id="build"><Duration data={pairs} budgetSeconds={0}/></div>
-    <div id="trace"><Trace data={trace}/></div>
+    <div id="build"><BuildDuration data={pairs} budgetSeconds={0}/></div>
+    <div id="trace"><InstallDiagnostics data={trace}/></div>
   </>;
 }
 
 function Report() {
   const data = [[0.3,0.2],[0.301,0.299]].map(([cold,warm],i) =>
     ({build:String(i),label:String(i),cold,warm,coldSeconds:cold,cachedSeconds:warm}));
-  return <Duration data={data} budgetSeconds={0.3} />;
+  return <BuildDuration data={data} budgetSeconds={0.3} />;
 }
 
 ${
@@ -226,7 +317,7 @@ ${
 }`
     : ""
 }
-const Example = { Controls, Guards, Controlled, Actions, Slides, Archive, Timings, Codes${hasNumberField ? ", SearchSelection" : ""}, Report${glass ? ", Dates" : ""} }[document.body.dataset.example];
+const Example = { Plans, Shortcuts, Activity, Latency, Totals${hasNumberField ? ", Ticker, Records" : ""}${glass ? ", Inquiry" : ""}, Controls, Guards, Controlled, Actions, Slides, Archive, Timings, Codes${hasNumberField ? ", SearchSelection" : ""}, Report${glass ? ", Dates" : ""} }[document.body.dataset.example];
 createRoot(document.querySelector("#root")).render(<Example/>);
 `;
 
@@ -267,6 +358,106 @@ async function mount(page, example) {
 }
 const submitted = (page) =>
   page.locator("form").evaluate((form) => Object.fromEntries(new FormData(form)));
+
+test("late radio items reset across rerenders and unnamed groups stay out of form data", async ({
+  page,
+}) => {
+  await mount(page, "Plans");
+  const radio = (name) => page.getByRole("radio", { name });
+  await page.getByRole("button", { name: "Load plans" }).press("Enter");
+  await expect(radio("Free")).toBeChecked();
+  await radio("Left").press("ArrowRight");
+  await expect(radio("Right")).toBeChecked();
+  await radio("Pro").press("Space");
+  await expect.poll(() => submitted(page)).toEqual({ plan: "pro" });
+  await page.getByRole("button", { name: "Reset" }).press("Enter");
+  await expect(radio("Free")).toBeChecked();
+  await page.getByRole("button", { name: /Redraw/ }).press("Enter");
+  await expect(page.getByRole("button", { name: "Redraw 1" })).toBeVisible();
+  await expect(radio("Free")).toBeChecked();
+  await expect(radio("Left")).toBeChecked();
+  expect(await submitted(page)).toEqual({ plan: "free" });
+});
+
+test("sidebar handles only a single unmodified Ctrl or Meta B shortcut", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await mount(page, "Shortcuts");
+  const button = page.getByRole("button", { name: "Project" });
+  const press = (modifiers) =>
+    button.evaluate(
+      (el, modifiers) =>
+        el.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "b", bubbles: true, cancelable: true, ...modifiers }),
+        ),
+      modifiers,
+    );
+  for (const extra of [{ shiftKey: true }, { altKey: true }, { repeat: true }, { metaKey: true }]) {
+    expect(await press({ ctrlKey: true, ...extra })).toBe(true);
+  }
+  await expect(page.locator("output")).toHaveText("0");
+  for (const [index, key] of ["ctrlKey", "metaKey"].entries()) {
+    expect(await press({ [key]: true })).toBe(false);
+    await expect(page.locator("output")).toHaveText(String(index + 1));
+  }
+});
+
+if (hasNumberField) {
+  test("marquee renders focusable items once and only scrolls the text list", async ({ page }) => {
+    await mount(page, "Ticker");
+    await expect(page.locator("#news")).toHaveCount(1);
+    const region = page.getByRole("textbox", { name: "Region" });
+    await page.getByRole("link", { name: "News" }).press("Tab");
+    await expect(region).toBeFocused();
+    await region.fill("south");
+    expect(
+      await page.locator("form").evaluate((form) => new FormData(form).getAll("region")),
+    ).toEqual(["south"]);
+    const lists = page.locator('[data-slot="marquee"]');
+    await expect(lists.first().locator('[data-slot="marquee-track"]')).toHaveCount(0);
+    await expect(lists.last().locator('[data-slot="marquee-copy"]')).toHaveCount(1);
+  });
+
+  test("a saved record adopting an existing ID replaces both rows with one selectable result", async ({
+    page,
+  }) => {
+    await mount(page, "Records");
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    await button("Edit Alpha").press("Enter");
+    await page
+      .getByRole("textbox", { name: glass ? "Record name" : "Title", exact: true })
+      .fill("Revised");
+    await button("Save record").press("Enter");
+    await expect(button("Edit Revised")).toBeVisible();
+    await expect(button("Edit Alpha")).toHaveCount(0);
+    await expect(button("Edit Beta")).toHaveCount(0);
+    await page.getByRole("checkbox", { name: "Select Revised" }).press("Space");
+    await expect(page.getByRole("checkbox", { name: "Select Revised" })).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: "Select Gamma" })).not.toBeChecked();
+  });
+}
+
+if (glass)
+  test("portfolio restores whitespace validation when reopening an inquiry", async ({ page }) => {
+    await mount(page, "Inquiry");
+    const start = page.getByRole("button", { name: "Start a project" });
+    await start.press("Enter");
+    const fields = page.getByRole("dialog").getByRole("textbox");
+    await fields.nth(0).fill("Mina");
+    await fields.nth(1).fill("mina@example.com");
+    const brief = fields.nth(2);
+    await brief.fill("   ");
+    await brief.press("Escape");
+    await expect(page.locator("textarea")).toHaveCount(0);
+    await start.press("Enter");
+    await expect(brief).toHaveValue("   ");
+    const send = page.getByRole("button", { name: "Send inquiry" });
+    await send.press("Enter");
+    expect(await brief.evaluate((el) => el.validity.customError)).toBe(true);
+    await expect(page.locator("#sent")).toHaveText("0");
+    await brief.fill("A design review");
+    await send.press("Enter");
+    await expect(page.locator("#sent")).toHaveText("1");
+  });
 
 test("native reset restores submitted and displayed defaults and respects cancellation", async ({
   page,
@@ -508,6 +699,63 @@ test("invalid archive dates follow valid dates in either sort order", async ({ p
       await expect(unavailable).toHaveCount(1);
       await page.getByRole("button", { name: "Previous page" }).press("Enter");
     }
+  }
+});
+
+test("release activity counts every valid release after a data refresh", async ({ page }) => {
+  await mount(page, "Activity");
+  const rows = page.locator("tbody tr");
+  await expect(rows).toHaveCount(2);
+  await page.getByRole("button", { name: "Load history" }).press("Enter");
+  await expect(rows).toHaveCount(9);
+  await expect(rows.first()).toContainText("v1");
+  await expect(rows.last()).toContainText("v9");
+  await expect(page.locator("#root")).toContainText(/Total (activity|events)\s*45/);
+  if (!hasNumberField) {
+    const period = page.getByRole("combobox", { name: /Release period/ });
+    await expect(period).toContainText("All 9 releases");
+    await period.press("Enter");
+    await page.getByRole("option", { name: "Latest 3 releases" }).press("Enter");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.first()).toContainText("v7");
+    await expect(page.locator("#root")).toContainText(/Total activity\s*24/);
+  }
+  await page.getByRole("button", { name: "Clear history" }).press("Enter");
+  await expect(rows).toHaveCount(0);
+  await expect(page.locator("#root")).not.toContainText(/NaN|Infinity|-\d+%/);
+});
+
+test("latency rejects impossible percentiles without hiding zero or claiming an empty success", async ({
+  page,
+}) => {
+  await mount(page, "Latency");
+  const rows = page.locator("tbody tr");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("Day0");
+  await expect(rows.last()).toContainText("Day1");
+  await expect(page.locator("#root")).toContainText(/45 ms/);
+  await expect(page.locator("#root")).toContainText(/1\s*\/\s*2/);
+  await page.getByRole("button", { name: "Clear samples" }).press("Enter");
+  await expect(rows).toHaveCount(0);
+  await expect(page.locator("#root")).not.toContainText(/within budget|NaN|Infinity/i);
+});
+
+test("capacity and revenue variances avoid floating point residue and signed zero", async ({
+  page,
+}) => {
+  await mount(page, "Totals");
+  const work = page.locator("#work");
+  await expect(work.locator("tbody tr td:last-child")).toHaveText(["+0.1", "-0.1"]);
+  await expect(work).toContainText(/Net variance\s*0/);
+  await expect(work).toContainText(/Delivered( items)?\s*1\.7/);
+  await expect(work).not.toContainText(/0000000|9999999|e-\d+/);
+  if (!nativeSelect) {
+    const sales = page.locator("#sales");
+    await expect(sales).toContainText(/Variance\s*\$0/);
+    await expect(sales.locator("tbody tr td:last-child")).toHaveText([
+      /^\+?\$0\.20?$/,
+      /^-\$0\.20?$/,
+    ]);
   }
 });
 

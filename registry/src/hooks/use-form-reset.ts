@@ -26,12 +26,13 @@ export function useFormReset<T extends HTMLElement>(
 
   // Native reset uses defaultChecked even when the visible Base UI control is controlled.
   React.useLayoutEffect(() => {
-    const input = element.current;
-    if (!controlled || !(input instanceof HTMLInputElement)) return;
-    if (input.type === "checkbox") input.defaultChecked = input.checked;
-    if (input.type === "radio") {
-      const group = input.closest('[role="radiogroup"]');
-      group?.querySelectorAll<HTMLInputElement>('input[type="radio"]').forEach((radio) => {
+    const node = element.current;
+    if (!controlled || !node) return;
+    if (node instanceof HTMLInputElement && node.type === "checkbox") {
+      node.defaultChecked = node.checked;
+    }
+    if (node.getAttribute("role") === "radiogroup") {
+      node.querySelectorAll<HTMLInputElement>('input[type="radio"]').forEach((radio) => {
         radio.defaultChecked = radio.checked;
       });
     }
