@@ -17,6 +17,17 @@ function getPostHref(basePath: string, slug: string) {
   return `${basePath.replace(/\/$/, "")}/${encodeURIComponent(slug)}`;
 }
 
+function publicationTime(value: string) {
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) return null;
+  // Validate the calendar day before an offset shifts it to a different UTC day.
+  const day = value.slice(0, 10);
+  const midnight = Date.parse(day);
+  if (!Number.isFinite(midnight) || new Date(midnight).toISOString().slice(0, 10) !== day)
+    return null;
+  return timestamp;
+}
+
 type ArchiveFilters = {
   query: string;
   topic: string | null;
@@ -66,12 +77,13 @@ export default function BlogTemplate({ basePath = "/blog", posts }: BlogTemplate
           (selectedTopic === null || post.topic === selectedTopic) &&
           [post.title, post.summary, post.topic].join(" ").toLowerCase().includes(normalizedQuery),
       )
+      .map((post) => ({ ...post, timestamp: publicationTime(post.publishedAt) }))
       .sort((a, b) => {
         if (sort === "shortest")
           return Number.parseInt(a.readTime, 10) - Number.parseInt(b.readTime, 10);
-        return sort === "oldest"
-          ? Date.parse(a.publishedAt) - Date.parse(b.publishedAt)
-          : Date.parse(b.publishedAt) - Date.parse(a.publishedAt);
+        if (a.timestamp === null) return b.timestamp === null ? 0 : 1;
+        if (b.timestamp === null) return -1;
+        return sort === "oldest" ? a.timestamp - b.timestamp : b.timestamp - a.timestamp;
       });
   }, [posts, query, selectedTopic, sort]);
 
@@ -210,15 +222,22 @@ export default function BlogTemplate({ basePath = "/blog", posts }: BlogTemplate
               {filteredPosts.map((post, index) => (
                 <li key={post.slug} className="border-b-2 border-border last:border-b-0">
                   <article className="grid grid-cols-[minmax(0,1fr)_2.25rem] gap-x-3 gap-y-2 p-4 sm:grid-cols-[6rem_minmax(0,1fr)_2.25rem] sm:items-center sm:gap-4 sm:p-5">
-                    <time
-                      className="col-span-2 text-xs font-heading text-foreground/60 sm:col-span-1"
-                      dateTime={post.publishedAt}
-                    >
-                      {post.publishedLabel}
-                    </time>
+                    <span className="col-span-2 text-xs font-heading text-foreground/60 sm:col-span-1">
+                      {post.timestamp === null ? (
+                        "Date unavailable"
+                      ) : (
+                        <time dateTime={post.publishedAt}>
+                          {post.publishedLabel || post.publishedAt}
+                        </time>
+                      )}
+                    </span>
 
                     <div className="min-w-0">
-                      {index === 0 && !query && selectedTopic === null && sort === "newest" ? (
+                      {post.timestamp !== null &&
+                      index === 0 &&
+                      !query &&
+                      selectedTopic === null &&
+                      sort === "newest" ? (
                         <span className="mb-2 inline-block bg-main px-2 py-1 text-xs font-heading text-main-foreground">
                           Latest post
                         </span>

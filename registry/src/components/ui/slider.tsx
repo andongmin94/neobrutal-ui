@@ -14,6 +14,8 @@ type SliderProps = SliderPrimitive.Root.Props<number[]> & {
 };
 
 function Slider({
+  "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
   className,
   defaultValue,
   dir,
@@ -32,6 +34,8 @@ function Slider({
     <SliderPrimitive.Root<number[]>
       key={reset.key}
       data-slot="slider"
+      aria-label={values.length > 1 ? ariaLabel : undefined}
+      aria-labelledby={values.length > 1 ? ariaLabelledBy : undefined}
       className={(state) =>
         cn(
           "w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-auto",
@@ -61,7 +65,8 @@ function Slider({
             key={index}
             data-slot="slider-thumb"
             index={index}
-            aria-label={getAriaLabel?.(index)}
+            aria-label={getAriaLabel?.(index) ?? (values.length === 1 ? ariaLabel : undefined)}
+            aria-labelledby={values.length === 1 && !getAriaLabel ? ariaLabelledBy : undefined}
             getAriaValueText={getAriaValueText}
             className="relative block size-5 shrink-0 rounded-full border-2 border-border bg-white transition-colors select-none after:absolute after:-inset-2 has-focus-visible:outline-none has-focus-visible:ring-1 has-focus-visible:ring-ring data-disabled:pointer-events-none data-disabled:opacity-50"
           />

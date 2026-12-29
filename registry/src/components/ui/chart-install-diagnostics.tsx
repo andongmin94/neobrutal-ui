@@ -17,9 +17,10 @@ const traces = {
   Local: [120, 840, 210, 90],
   CI: [181, 1480, 240, 109],
 };
+const millis = new Intl.NumberFormat("en-US", { useGrouping: false, maximumFractionDigits: 6 });
 const seconds = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 2,
-  maximumFractionDigits: 3,
+  maximumFractionDigits: 6,
 });
 const labels = ["Resolve", "Download", "Transform", "Write"];
 
@@ -48,7 +49,9 @@ export default function ChartInstallDiagnostics({
   const total = stages.reduce((sum, row) => sum + row.durationMs, 0);
   const largest = stages.reduce((best, row) => (row.durationMs > best.durationMs ? row : best));
   const formatDuration = (milliseconds: number) =>
-    unit === "ms" ? `${milliseconds} ms` : `${seconds.format(milliseconds / 1000)} s`;
+    unit === "ms"
+      ? `${millis.format(milliseconds)} ms`
+      : `${seconds.format(milliseconds / 1000)} s`;
   const data = [
     {
       profile: supplied ? "Trace" : profile,

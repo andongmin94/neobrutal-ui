@@ -32,15 +32,17 @@ export type BuildDurationPoint = { build: string; cold: number; warm: number };
 
 export default function ChartBuildDuration({
   data: supplied,
-  budgetSeconds: budget = 220,
+  budgetSeconds: requestedBudget = 220,
 }: {
   data?: readonly BuildDurationPoint[];
   budgetSeconds?: number;
 }) {
   const [range, setRange] = useState("6");
+  const budget = Number.isFinite(requestedBudget) && requestedBudget >= 0 ? requestedBudget : 220;
   const [series, setSeries] = useState("both");
   const data = (supplied ?? builds.slice(-Number(range))).filter(
-    (row) => Number.isFinite(row.cold) && Number.isFinite(row.warm),
+    (row) =>
+      Number.isFinite(row.cold) && row.cold >= 0 && Number.isFinite(row.warm) && row.warm >= 0,
   );
   if (!data.length) return <p role="status">No build duration data.</p>;
   const fractional = data.some((row) => !Number.isInteger(row.cold) || !Number.isInteger(row.warm));

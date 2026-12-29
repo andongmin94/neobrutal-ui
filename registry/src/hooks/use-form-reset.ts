@@ -24,6 +24,19 @@ export function useFormReset<T extends HTMLElement>(
     [forwardedRef],
   );
 
+  // Native reset uses defaultChecked even when the visible Base UI control is controlled.
+  React.useLayoutEffect(() => {
+    const input = element.current;
+    if (!controlled || !(input instanceof HTMLInputElement)) return;
+    if (input.type === "checkbox") input.defaultChecked = input.checked;
+    if (input.type === "radio") {
+      const group = input.closest('[role="radiogroup"]');
+      group?.querySelectorAll<HTMLInputElement>('input[type="radio"]').forEach((radio) => {
+        radio.defaultChecked = radio.checked;
+      });
+    }
+  });
+
   React.useEffect(() => {
     const node = element.current;
     if (controlled || !node) return;
@@ -40,5 +53,5 @@ export function useFormReset<T extends HTMLElement>(
     return () => form.removeEventListener("reset", restore);
   }, [controlled, formId, key]);
 
-  return { key, ref: controlled ? forwardedRef : ref };
+  return { key, ref };
 }

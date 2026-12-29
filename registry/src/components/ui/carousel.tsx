@@ -48,16 +48,28 @@ function Carousel({
   plugins,
   className,
   children,
+  dir,
   onKeyDown,
   onKeyDownCapture,
   ...props
 }: React.ComponentProps<"div"> & CarouselProps) {
-  const [carouselRef, api] = useEmblaCarousel(
-    {
-      ...opts,
-      axis: orientation === "horizontal" ? "x" : "y",
-    },
+  // Embla and the slide layout must advance in the same direction.
+  const layoutDirection = opts?.direction ?? dir;
+  const [inheritedDirection, setInheritedDirection] = React.useState<"ltr" | "rtl">("ltr");
+  const direction =
+    layoutDirection === "rtl" || layoutDirection === "ltr" ? layoutDirection : inheritedDirection;
+  const [emblaRef, api] = useEmblaCarousel(
+    { ...opts, axis: orientation === "horizontal" ? "x" : "y", direction },
     plugins,
+  );
+  const carouselRef = React.useCallback(
+    (node: HTMLElement | null) => {
+      if (node && layoutDirection !== "rtl" && layoutDirection !== "ltr") {
+        setInheritedDirection(getComputedStyle(node).direction === "rtl" ? "rtl" : "ltr");
+      }
+      emblaRef(node);
+    },
+    [emblaRef, layoutDirection],
   );
   const subscribe = React.useCallback(
     (onChange: () => void) => {
@@ -92,6 +104,11 @@ function Carousel({
       const target = event.target as HTMLElement;
       if (
         event.defaultPrevented ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        event.nativeEvent.isComposing ||
         target.closest('[data-slot="carousel"]') !== event.currentTarget ||
         (target !== event.currentTarget &&
           !target.matches('[data-slot="carousel-previous"], [data-slot="carousel-next"]'))
@@ -149,6 +166,7 @@ function Carousel({
         role="region"
         aria-roledescription="carousel"
         data-slot="carousel"
+        dir={layoutDirection}
         {...props}
       >
         {children}
