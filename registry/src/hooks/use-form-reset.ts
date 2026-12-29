@@ -41,17 +41,18 @@ export function useFormReset<T extends HTMLElement>(
   React.useEffect(() => {
     const node = element.current;
     if (controlled || !node) return;
-    const form =
-      formId !== undefined ? node.ownerDocument.getElementById(formId) : node.closest("form");
-    if (!form) return;
+    // A form associated by ID can mount or be replaced after this control.
+    const target = formId === undefined ? node.closest("form") : node.getRootNode();
+    if (!target) return;
     function restore(event: Event) {
+      if (formId !== undefined && (event.target as HTMLFormElement).id !== formId) return;
       // React's onReset may cancel during bubbling, after this native listener.
       setTimeout(() => {
         if (!event.defaultPrevented && node?.isConnected) reset();
       }, 0);
     }
-    form.addEventListener("reset", restore);
-    return () => form.removeEventListener("reset", restore);
+    target.addEventListener("reset", restore, true);
+    return () => target.removeEventListener("reset", restore, true);
   }, [controlled, formId, key]);
 
   return { key, ref };

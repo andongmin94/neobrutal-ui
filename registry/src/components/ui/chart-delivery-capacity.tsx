@@ -54,7 +54,10 @@ export default function ChartDeliveryCapacity({
       delivered,
     }))
   )
-    .filter((row) => Number.isFinite(row.planned) && Number.isFinite(row.delivered))
+    .filter(
+      ({ planned, delivered }) =>
+        Number.isFinite(planned) && planned >= 0 && Number.isFinite(delivered) && delivered >= 0,
+    )
     .map((row) => ({ ...row, variance: row.delivered - row.planned }));
   const extent = data.reduce((max, row) => Math.max(max, Math.abs(row.variance)), supplied ? 1 : 8);
   if (!data.length) return <p role="status">No delivery data.</p>;

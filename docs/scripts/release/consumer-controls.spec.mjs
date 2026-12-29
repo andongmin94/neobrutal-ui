@@ -1,325 +1,8 @@
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { build } from "vite";
-import { entries, root, site } from "../release-catalog.mjs";
-
-const glass = Boolean(site.fullscreen);
-const hasNumberField = entries.some((entry) => entry.name === "number-field");
-const nativeSelect = hasNumberField && !glass;
-const ui = glass ? "@/components/liquid-glass" : "@/components/ui";
-function chartImport(name, slug) {
-  if (glass) return `import { Chart${name} as ${name} } from "${ui}/charts/chart-${slug}";`;
-  if (nativeSelect)
-    return `import { ${name}Chart as ${name} } from "@/components/blocks/${slug}-chart";`;
-  return `import ${name} from "${ui}/chart-${slug}";`;
-}
-
-// Compile the same small consumer in memory against the installable sources, without docs state.
-const source = `
-import React from "react";
-import { createRoot } from "react-dom/client";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "${ui}/input-otp";
-import { Slider } from "${ui}/slider";
-import { Checkbox } from "${ui}/checkbox";
-import { Switch } from "${ui}/switch";
-import { RadioGroup, RadioGroupItem } from "${ui}/radio-group";
-import { Select, SelectItem${nativeSelect ? "" : ",SelectTrigger,SelectValue,SelectContent"} } from "${ui}/select";
-import { PaginationPrevious, PaginationNext } from "${ui}/pagination";
-import { Button } from "${ui}/button";
-import { Carousel, CarouselContent, CarouselItem, CarouselNext } from "${ui}/carousel";
-import { SidebarProvider } from "${ui}/sidebar";
-${chartImport("BuildDuration", "build-duration")}
-${chartImport("InstallDiagnostics", "install-diagnostics")}
-${chartImport("ReleaseActivity", "release-activity")}
-${chartImport("ServiceLatency", "service-latency")}
-${chartImport("DeliveryCapacity", "delivery-capacity")}
-${nativeSelect ? "" : chartImport("RevenueTarget", "revenue-target")}
-${hasNumberField ? `import { Marquee } from "${ui}/marquee";` : ""}
-${nativeSelect ? 'import { DataManager as DataManagerTemplate } from "@/components/blocks/data-manager";' : ""}
-${glass ? `import { PortfolioTemplate } from "${ui}/templates/template-portfolio";` : ""}
-${
-  glass
-    ? ""
-    : hasNumberField
-      ? 'import { Blog as BlogTemplate } from "@/components/blocks/blog";'
-      : 'import BlogTemplate from "@/blocks/templates/blog-template";'
-}
-${
-  hasNumberField
-    ? `
-import { NumberField, NumberFieldInput, NumberFieldGroup, NumberFieldIncrement } from "${ui}/number-field";
-import { Combobox, ComboboxInput, ComboboxContent, ComboboxList, ComboboxItem } from "${ui}/combobox";`
-    : ""
-}
-${
-  glass
-    ? `
-import { DataManagerTemplate } from "${ui}/templates/template-data-manager";
-import { BlogTemplate } from "${ui}/templates/template-blog";
-import { demoPosts } from "${ui}/templates/blog-data";`
-    : ""
-}
-
-function Controls() {
-  const choices = <><SelectItem value="A">First</SelectItem><SelectItem value="B">Second</SelectItem></>;
-  return <>
-    <form id="settings" onReset={e => {if (e.currentTarget.dataset.cancel) e.preventDefault()}}>
-      <Checkbox name="check" defaultChecked aria-label="Check" />
-      <Switch name="switch" defaultChecked aria-label="Switch" />
-      <RadioGroup name="radio" defaultValue="A">
-        <RadioGroupItem value="A" aria-label="Option A" />
-        <RadioGroupItem value="B" aria-label="Option B" />
-      </RadioGroup>
-      <Select name="choice" defaultValue="A">
-        ${nativeSelect ? "{choices}" : '<SelectTrigger aria-label="Choice"><SelectValue /></SelectTrigger><SelectContent>{choices}</SelectContent>'}
-      </Select>
-      <Slider name="range" defaultValue={[10]} />
-      ${
-        hasNumberField
-          ? `
-        <NumberField name="amount" defaultValue={1}>
-          <NumberFieldGroup><NumberFieldInput /><NumberFieldIncrement aria-label="Increase"/></NumberFieldGroup>
-        </NumberField>
-        <Combobox name="fruit" items={["Apple","Blueberry"]} defaultValue="Apple">
-          <ComboboxInput aria-label="Fruit"/>
-          <ComboboxContent><ComboboxList>{item => <ComboboxItem key={item} value={item}>{item}</ComboboxItem>}</ComboboxList></ComboboxContent>
-        </Combobox>`
-          : ""
-      }
-      <button type="reset">Reset</button>
-    </form>
-    <InputOTP name="code" form="settings" maxLength={4}>
-      <InputOTPGroup>{[0,1,2,3].map(index => <InputOTPSlot index={index} key={index}/>)}</InputOTPGroup>
-    </InputOTP>
-  </>;
-}
-
-function Guards() {
-  const [calls, add] = React.useReducer(n => n + 1, 0);
-  const cancel = e => e.preventDefault();
-  return <form>
-    <Checkbox name="check" readOnly onCheckedChange={add} />
-    <Switch name="switch" readOnly onCheckedChange={add} />
-    ${
-      hasNumberField
-        ? `
-      <Checkbox name="blocked" onClick={cancel} onCheckedChange={add} />
-      <Switch name="locked" onChange={cancel} onCheckedChange={add} />
-      <RadioGroup name="radio" defaultValue="A" onValueChange={add}>
-        <RadioGroupItem value="A" aria-label="Option A"/>
-        <RadioGroupItem value="B" aria-label="Option B" onClick={cancel}/>
-      </RadioGroup>`
-        : ""
-    }
-    <PaginationPrevious aria-disabled="true" href="#older" onClick={add}/>
-    <PaginationNext aria-disabled href="#newer" onClick={add}/>
-    <output>{calls}</output>
-  </form>;
-}
-
-function Controlled() {
-  const [checked, setChecked] = React.useState(false);
-  const [enabled, setEnabled] = React.useState(false);
-  const [choice, setChoice] = React.useState("A");
-  return <form onReset={event => {
-    if (event.currentTarget.dataset.clear) {
-      setChecked(false);
-      setEnabled(false);
-      setChoice("A");
-    }
-  }}>
-    <Checkbox name="check" checked={checked} onCheckedChange={setChecked} aria-label="Check" />
-    <Switch name="switch" checked={enabled} onCheckedChange={setEnabled} aria-label="Switch" />
-    <RadioGroup name="radio" value={choice} onValueChange={setChoice}>
-      <RadioGroupItem value="A" aria-label="One"/>
-      <RadioGroupItem value="B" aria-label="Two"/>
-    </RadioGroup>
-    <output>{[checked,enabled,choice].join(",")}</output>
-    <button type="reset">Reset</button>
-  </form>;
-}
-
-function Actions() {
-  const [calls, count] = React.useReducer(n => n + 1, 0);
-  return <form onSubmit={event => { event.preventDefault(); count() }}>
-    <Button type="submit" aria-disabled onClick={count}>Blocked</Button>
-    <Button type="submit" aria-disabled="true" onClick={count}>Locked</Button>
-    <Button type="submit" aria-disabled="false" onClick={count}>Send</Button>
-    <output>{calls}</output>
-    <Slider aria-label="Volume" defaultValue={[10]}/>
-    <span id="seats">Seats</span>
-    <Slider aria-labelledby="seats" defaultValue={[2]}/>
-    <Slider defaultValue={[5,9]} ${glass || hasNumberField ? 'thumbLabels={["Min","Max"]}' : 'getAriaLabel={i => i ? "Max" : "Min"}'}/>
-  </form>;
-}
-
-function Codes() {
-  const [changes,count] = React.useReducer(n => n+1,0);
-  const cancel = e => e.preventDefault();
-  return <form>
-    {[{onPasteCapture:cancel},{onPaste:cancel},{readOnly:true},{}].map((props,i) =>
-      <InputOTP key={i} name={"c"+i} maxLength={4} pasteTransformer={s=>s.replaceAll("-","")} onChange={count} {...props}>
-        <InputOTPGroup>{[0,1,2,3].map(index => <InputOTPSlot index={index} key={index}/>)}</InputOTPGroup>
-      </InputOTP>
-    )}
-    <output>{changes}</output>
-  </form>;
-}
-
-${
-  hasNumberField
-    ? `
-function SearchSelection() {
-  const [query, setQuery] = React.useState("Apple");
-  return <form onReset={()=>setQuery("Apple")}>
-    <Combobox name="fruit" items={["Apple","Blueberry"]} inputValue={query} onInputValueChange={setQuery} defaultValue="Apple">
-      <ComboboxInput aria-label="Fruit"/>
-      <ComboboxContent><ComboboxList>{item => <ComboboxItem key={item} value={item}>{item}</ComboboxItem>}</ComboboxList></ComboboxContent>
-    </Combobox>
-    <button type="reset">Reset</button>
-  </form>;
-}
-`
-    : ""
-}
-
-function Slides() {
-  return <Carousel dir="rtl" style={{width:240}} opts={{duration:0}}>
-    <CarouselContent style={{display:"flex"}}>
-      {["First","Second","Last"].map(text=><CarouselItem style={{flex:"0 0 100%"}} key={text}>{text}</CarouselItem>)}
-    </CarouselContent>
-    <CarouselNext />
-  </Carousel>;
-}
-
-function Archive() {
-  const dates=["2025-02-04","","2026-01-01","2025-12-31","2026-02-30"];
-  const posts=dates.map((date,i)=>({
-    ${glass ? "...demoPosts[i]," : ""}
-    slug:"post"+i,title:"Entry "+i,topic:"News",summary:"Notes",readTime:"3 min",
-    publishedAt:date,publishedLabel:date,published:date
-  }));
-  return <BlogTemplate posts={posts}/>;
-}
-
-function Plans() {
-  const [loaded, setLoaded] = React.useState(false);
-  const [renders, redraw] = React.useReducer(n => n + 1, 0);
-  return <form>
-    <RadioGroup name="plan" defaultValue="free" aria-label="Plan">
-      {loaded && <>
-        <RadioGroupItem value="free" aria-label="Free"/>
-        <RadioGroupItem value="pro" aria-label="Pro"/>
-      </>}
-    </RadioGroup>
-    <RadioGroup defaultValue="left" aria-label="Layout">
-      <RadioGroupItem value="left" aria-label="Left"/>
-      <RadioGroupItem value="right" aria-label="Right"/>
-    </RadioGroup>
-    <button type="button" onClick={()=>setLoaded(true)}>Load plans</button>
-    <button type="reset">Reset</button>
-    <button type="button" onClick={redraw}>Redraw {renders}</button>
-  </form>;
-}
-
-function Shortcuts() {
-  const [calls, toggle] = React.useReducer(n => n + 1, 0);
-  return <SidebarProvider onOpenChange={toggle}><button>Project</button><output>{calls}</output></SidebarProvider>;
-}
-
-function Activity() {
-  const [size, setSize] = React.useState(2);
-  const valid = Array.from({length:size}, (_, i) => ({release:"v"+(i+1), installs:i+1, updates:0}));
-  const invalid = [[-1,4],[10,-2],[0.5,1],[2,NaN],[Infinity,2]].map(([installs,updates],i) =>
-    ({release:"bad"+i,installs,updates}));
-  return <>
-    <button onClick={()=>setSize(9)}>Load history</button>
-    <button onClick={()=>setSize(0)}>Clear history</button>
-    <ReleaseActivity data={[...valid, ...invalid]}/>
-  </>;
-}
-
-function Latency() {
-  const [empty, clear] = React.useState(false);
-  const pairs = [[0,0],[10,45],[-1,40],[15,-2],[700,100],[NaN,10],[10,Infinity]];
-  const times = pairs.map(([p50,p95],i) => ({label:"Day"+i,day:"Day"+i,p50,p95,p50Ms:p50,p95Ms:p95}));
-  return <>
-    <button onClick={()=>clear(true)}>Clear samples</button>
-    <ServiceLatency data={empty ? times.slice(2) : times} budgetMs={40}/>
-  </>;
-}
-
-function Totals() {
-  const work = [[0.3,0.4],[1.4,1.3]].map(([planned,delivered],i) =>
-    ({planned,delivered,sprint:"S"+i,period:"S"+i}));
-  return <>
-    <div id="work"><DeliveryCapacity data={work}/></div>
-    ${
-      nativeSelect
-        ? ""
-        : `<div id="sales"><RevenueTarget data={[[0.3,0.1],[0,0.2]].map(([revenue,target],i) =>
-      ({revenue,target,week:"W"+i,label:"W"+i}))}/></div>`
-    }
-  </>;
-}
-
-${
-  hasNumberField
-    ? `
-function Ticker() {
-  return <form>
-    <Marquee items={[<a key="a" id="news" href="#news">News</a>, <input key="b" aria-label="Region" name="region" defaultValue="north"/>]}/>
-    <Marquee items={["News","Updates"]}/>
-  </form>;
-}
-
-function Records() {
-  const records = ["Alpha","Beta","Gamma"].map((name,i) => ({
-    id:"k"+i, name, title:name, owner:"Mina", status:"${glass ? "Active" : "active"}", dueDate:"2026-11-05",updated:"2026-11-05"
-  }));
-  return <DataManagerTemplate initialRecords={records} onSave={async draft=>({...draft,id:"k1"})}/>;
-}`
-    : ""
-}
-${
-  glass
-    ? `function Inquiry() {
-  const [sent, setSent] = React.useState(0);
-  return <><PortfolioTemplate onInquiry={()=>setSent(n => n+1)}/><output id="sent">{sent}</output></>;
-}`
-    : ""
-}
-
-function Timings() {
-  const pairs = [[1,2],[-1,1],[NaN,4],[2,Infinity],[2,-1],[0,0]].map(([cold,warm],i) =>
-    ({build:"CI"+i,label:"CI"+i,cold,warm,coldSeconds:cold,cachedSeconds:warm}));
-  const trace = [0.1,-1,NaN,Infinity,0.2,0].map((durationMs,i)=>({stage:"Step"+i, durationMs}));
-  return <>
-    <div id="build"><BuildDuration data={pairs} budgetSeconds={0}/></div>
-    <div id="trace"><InstallDiagnostics data={trace}/></div>
-  </>;
-}
-
-function Report() {
-  const data = [[0.3,0.2],[0.301,0.299]].map(([cold,warm],i) =>
-    ({build:String(i),label:String(i),cold,warm,coldSeconds:cold,cachedSeconds:warm}));
-  return <BuildDuration data={data} budgetSeconds={0.3} />;
-}
-
-${
-  glass
-    ? `function Dates() {
-  const values = ["", "2026-02-30", "2026-02-28"];
-  return <>
-    <DataManagerTemplate initialRecords={values.map((updated,i)=>({id:String(i), name:"File "+i, owner:"Mina",status:"Active",updated}))} />
-    <BlogTemplate posts={values.map((published,i)=>({...demoPosts[i],published}))} />
-  </>;
-}`
-    : ""
-}
-const Example = { Plans, Shortcuts, Activity, Latency, Totals${hasNumberField ? ", Ticker, Records" : ""}${glass ? ", Inquiry" : ""}, Controls, Guards, Controlled, Actions, Slides, Archive, Timings, Codes${hasNumberField ? ", SearchSelection" : ""}, Report${glass ? ", Dates" : ""} }[document.body.dataset.example];
-createRoot(document.querySelector("#root")).render(<Example/>);
-`;
+import { root } from "../release-catalog.mjs";
+import { glass, hasNumberField, nativeSelect, source } from "./consumer-fixtures.mjs";
 
 let script;
 test.beforeAll(async () => {
@@ -358,6 +41,164 @@ async function mount(page, example) {
 }
 const submitted = (page) =>
   page.locator("form").evaluate((form) => Object.fromEntries(new FormData(form)));
+
+test("external form owners can mount after their fields and reset only their own values", async ({
+  page,
+}) => {
+  await mount(page, "Connected");
+  const button = (name) => page.getByRole("button", { name });
+  const values = () =>
+    page.locator("#profile").evaluate((form) => Object.fromEntries(new FormData(form)));
+  await button("Connect").press("Enter");
+  const initial = { size: "33", code: "", agree: "on", digest: "on", plan: "free" };
+  await expect.poll(values).toEqual(initial);
+  await page.getByRole("slider", { name: "Size" }).press("ArrowRight");
+  await page.getByRole("textbox", { name: "Code" }).pressSequentially("198");
+  await page.getByRole("checkbox", { name: "Agree" }).press("Space");
+  await page.getByRole("switch", { name: "Digest" }).press("Space");
+  await page.getByRole("radio", { name: "pro" }).press("Space");
+  await page.getByRole("radio", { name: "right" }).press("Space");
+  const edited = { size: "34", code: "198", plan: "pro" };
+  await expect.poll(values).toEqual(edited);
+  await button("Unrelated").press("Enter");
+  await button("Redraw 0").press("Enter");
+  await expect(button("Redraw 1")).toBeVisible();
+  expect(await values()).toEqual(edited);
+  await button("Reset profile").press("Enter");
+  await expect.poll(values).toEqual(initial);
+  await button("Redraw 1").press("Enter");
+  await expect(button("Redraw 2")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "left" })).toBeChecked();
+  await expect(page.getByRole("slider")).toHaveValue("33");
+  expect(await values()).toEqual(initial);
+});
+
+test("disabled menu buttons block pointer and keyboard opening while remaining focusable", async ({
+  page,
+}) => {
+  await mount(page, "MenuActions");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  for (const name of glass ? ["Options", "Working"] : ["Options"]) {
+    const trigger = button(name);
+    await expect(trigger).toHaveAttribute("aria-disabled", "true");
+    // Send native mouse input even though the accessibility tree marks this button disabled.
+    await trigger.click({ force: true });
+    await trigger.press("ArrowDown");
+    await trigger.press("Enter");
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("output")).toHaveText("0");
+  }
+  await button("Enable").press("Enter");
+  await button("Options").press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Export" })).toBeVisible();
+  await expect(page.locator("output")).toHaveText("1");
+  await page.keyboard.press("Escape");
+  await expect(button("Options")).toBeFocused();
+});
+
+if (hasNumberField)
+  test("an invalid date is empty and can be replaced in the calendar", async ({ page }) => {
+    await mount(page, "DueDate");
+    const trigger = page.getByRole("button", { name: "Due: Select date" });
+    await expect(trigger).toHaveAttribute("aria-invalid", "true");
+    expect(await submitted(page)).toEqual({ due: "" });
+    await trigger.press("Enter");
+    const day = page.locator('[role="gridcell"] button:not(:disabled)').first();
+    await day.press("Enter");
+    await expect
+      .poll(() => submitted(page))
+      .toEqual({ due: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+    await expect(page.getByRole("button", { name: /Due:/ })).not.toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    await page.getByRole("button", { name: "Clear date" }).press("Enter");
+    expect(await submitted(page)).toEqual({ due: "" });
+  });
+
+test("CMS selection reaches the editor, rejects blank titles and retains the active draft", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 480 });
+  await mount(page, "Editor");
+  const entry = page.getByRole("button", { name: /^(Entry 1(?!\d)|Changed title)/ });
+  const title = page.getByRole("textbox", { name: glass ? "Article title" : "Title", exact: true });
+  await entry.press("Enter");
+  await expect(title).toHaveValue("Entry 1");
+  await expect(title).toBeFocused();
+  await expect(title).toBeInViewport();
+  await title.fill("   ");
+  const save = page.getByRole("button", { name: glass ? "Save article" : "Save", exact: true });
+  await save.press("Enter");
+  await expect(title).toBeFocused();
+  expect(await title.evaluate((input) => input.validity.patternMismatch)).toBe(true);
+  await title.fill("Changed title");
+  if (glass) await page.getByRole("button", { name: "Preview", exact: true }).press("Enter");
+  await entry.press("Enter");
+  await expect(title).toBeFocused();
+  await expect(title).toHaveValue("Changed title");
+  await save.press("Enter");
+  await expect(page.getByRole("button", { name: /^Changed title/ })).toHaveCount(1);
+  await expect(
+    page.getByRole("button", { name: glass ? "Cancel changes" : "Discard", exact: true }),
+  ).toBeDisabled();
+  const search = page.getByRole("searchbox");
+  await search.fill("Entry 2");
+  await expect(title).toHaveValue("Entry 2");
+  await expect(search).toBeFocused();
+});
+
+test("a removed blog topic stays cleared after the posts are refreshed again", async ({ page }) => {
+  await mount(page, "Topics");
+  const topic = page.getByRole("button", { name: "Design", exact: true });
+  const refresh = page.getByRole("button", { name: "Refresh topics" });
+  await topic.press("Enter");
+  await expect(topic).toHaveAttribute("aria-pressed", "true");
+  await refresh.press("Enter");
+  await expect(topic).toHaveCount(0);
+  await refresh.press("Enter");
+  await expect(topic).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByText("Post 0", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Post 1", { exact: true }).first()).toBeVisible();
+});
+
+if (!nativeSelect) {
+  test("allocation keeps duplicate labels selectable and rejects invalid hours without rounding noise", async ({
+    page,
+  }) => {
+    await mount(page, "Allocation");
+    const rows = page.locator("tbody tr");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.last()).toContainText("Team 4");
+    await expect(page.locator("#root")).not.toContainText(/0000000|NaN|Infinity|-\d+%/);
+    await expect(rows.nth(1).locator("td").last()).toHaveText(/^66\.(67|7)%$/);
+    if (glass) {
+      const choices = page.getByRole("list", { name: "Inspect a workstream" }).getByRole("button");
+      await choices.nth(1).press("Enter");
+      await expect(choices.nth(1)).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator("#root")).toContainText("0.2 hr of 0.3 hr");
+    } else {
+      await page.getByRole("combobox", { name: /Inspect workstream/ }).press("Enter");
+      const ops = page.getByRole("option", { name: /Ops/ });
+      await expect(ops).toHaveCount(2);
+      await ops.nth(1).press("Enter");
+      await expect(page.locator("output")).toContainText("0.2 of 0.3 planned hours");
+      await expect(rows.first()).not.toContainText("selected");
+      await expect(rows.nth(1)).toContainText("selected");
+    }
+  });
+  test("invalid stages do not create false signup rates and zero completions are valid", async ({
+    page,
+  }) => {
+    await mount(page, "Funnel");
+    await expect(page.getByRole("status")).toContainText("non-negative whole number");
+    await expect(page.locator("#root")).not.toContainText(/-\d+%/);
+    await page.getByRole("button", { name: "Zero completed" }).press("Enter");
+    await expect(page.locator("tbody tr")).toHaveCount(3);
+    await expect(page.locator("#root")).toContainText(/Overall conversion\s*0(?:\.0)?%/);
+  });
+}
 
 test("late radio items reset across rerenders and unnamed groups stay out of form data", async ({
   page,
@@ -422,6 +263,8 @@ if (hasNumberField) {
   }) => {
     await mount(page, "Records");
     const button = (name) => page.getByRole("button", { name, exact: true });
+    await page.getByRole("checkbox", { name: "Select Beta" }).press("Space");
+    await expect(page.getByRole("checkbox", { name: "Select Beta" })).toBeChecked();
     await button("Edit Alpha").press("Enter");
     await page
       .getByRole("textbox", { name: glass ? "Record name" : "Title", exact: true })
@@ -430,6 +273,8 @@ if (hasNumberField) {
     await expect(button("Edit Revised")).toBeVisible();
     await expect(button("Edit Alpha")).toHaveCount(0);
     await expect(button("Edit Beta")).toHaveCount(0);
+    await expect(page.getByRole("checkbox", { name: "Select Revised" })).not.toBeChecked();
+    if (glass) await expect(button("Delete selected")).toBeDisabled();
     await page.getByRole("checkbox", { name: "Select Revised" }).press("Space");
     await expect(page.getByRole("checkbox", { name: "Select Revised" })).toBeChecked();
     await expect(page.getByRole("checkbox", { name: "Select Gamma" })).not.toBeChecked();
@@ -748,7 +593,8 @@ test("capacity and revenue variances avoid floating point residue and signed zer
   await expect(work.locator("tbody tr td:last-child")).toHaveText(["+0.1", "-0.1"]);
   await expect(work).toContainText(/Net variance\s*0/);
   await expect(work).toContainText(/Delivered( items)?\s*1\.7/);
-  await expect(work).not.toContainText(/0000000|9999999|e-\d+/);
+  await expect(work).not.toContainText(/0000000|9999999|e-\d+|NaN|∞/);
+  if (glass) await expect(work.locator('[aria-label="Summary"] [data-tone]')).toHaveCount(0);
   if (!nativeSelect) {
     const sales = page.locator("#sales");
     await expect(sales).toContainText(/Variance\s*\$0/);
@@ -758,6 +604,32 @@ test("capacity and revenue variances avoid floating point residue and signed zer
     ]);
   }
 });
+
+if (glass)
+  test("missing observations stay gaps and invalid visit counts cannot inflate rates", async ({
+    page,
+  }) => {
+    await mount(page, "Traffic");
+    await expect(page.locator("#channels tbody tr")).toHaveCount(2);
+    await expect(page.locator("#channels tbody tr").first()).toContainText("Channel0");
+    const conversion = page.locator("#conversion");
+    await expect(conversion).toContainText(/Conversion rate\s*50%/);
+    await expect(conversion.locator("tbody tr td:last-child")).toHaveText([
+      "50%",
+      "—",
+      "—",
+      "—",
+      "—",
+      "—",
+      "—",
+    ]);
+    const sales = page.locator("#sales");
+    await expect(sales).toContainText("0 of 1 comparable period");
+    await expect(sales).toContainText("Variance-$1.00");
+    await expect(sales.locator("tbody tr").nth(1).locator("td").last()).toHaveText("—");
+    await expect(sales.locator("tbody tr").nth(2)).toContainText("$1.00");
+    await expect(page.locator("#root")).not.toContainText(/140%|-\d+%|NaN|∞/);
+  });
 
 test("timing charts omit invalid durations and preserve zero and fractional milliseconds", async ({
   page,

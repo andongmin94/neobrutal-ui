@@ -55,14 +55,14 @@ export default function BlogTemplate({ basePath = "/blog", posts }: BlogTemplate
   const { query, topic, sort } = hydrated ? filters : defaultFilters;
   const searchInputRef = useRef<HTMLInputElement>(null);
   const topics = [...new Set(posts.map((post) => post.topic))];
-  const selectedTopic = topic !== null && topics.includes(topic) ? topic : null;
+  if (topic !== null && !topics.includes(topic)) setFilters({ ...filters, topic: null });
 
   // Keep the archive filters on its own history entry without changing the URL.
   function rememberArchive() {
     window.history.replaceState(
       {
         ...window.history.state,
-        blogArchive: { path: window.location.pathname, query, topic: selectedTopic, sort },
+        blogArchive: { path: window.location.pathname, query, topic, sort },
       },
       "",
     );
@@ -74,7 +74,7 @@ export default function BlogTemplate({ basePath = "/blog", posts }: BlogTemplate
     return posts
       .filter(
         (post) =>
-          (selectedTopic === null || post.topic === selectedTopic) &&
+          (topic === null || post.topic === topic) &&
           [post.title, post.summary, post.topic].join(" ").toLowerCase().includes(normalizedQuery),
       )
       .map((post) => ({ ...post, timestamp: publicationTime(post.publishedAt) }))
@@ -85,7 +85,7 @@ export default function BlogTemplate({ basePath = "/blog", posts }: BlogTemplate
         if (b.timestamp === null) return -1;
         return sort === "oldest" ? a.timestamp - b.timestamp : b.timestamp - a.timestamp;
       });
-  }, [posts, query, selectedTopic, sort]);
+  }, [posts, query, topic, sort]);
 
   return (
     <div
@@ -175,8 +175,8 @@ export default function BlogTemplate({ basePath = "/blog", posts }: BlogTemplate
               <Button
                 type="button"
                 size="sm"
-                variant={selectedTopic === null ? "default" : "neutral"}
-                aria-pressed={selectedTopic === null}
+                variant={topic === null ? "default" : "neutral"}
+                aria-pressed={topic === null}
                 onClick={() => setFilters({ ...filters, topic: null })}
               >
                 All topics
@@ -187,8 +187,8 @@ export default function BlogTemplate({ basePath = "/blog", posts }: BlogTemplate
                   type="button"
                   size="sm"
                   className="h-auto min-h-9 max-w-full whitespace-normal py-1.5 wrap-anywhere"
-                  variant={selectedTopic === item ? "default" : "neutral"}
-                  aria-pressed={selectedTopic === item}
+                  variant={topic === item ? "default" : "neutral"}
+                  aria-pressed={topic === item}
                   onClick={() => setFilters({ ...filters, topic: item })}
                 >
                   {item}
@@ -212,7 +212,7 @@ export default function BlogTemplate({ basePath = "/blog", posts }: BlogTemplate
           </div>
           <p role="status" className="mt-4 text-xs text-foreground/70">
             {filteredPosts.length} {filteredPosts.length === 1 ? "post" : "posts"}
-            {selectedTopic === null ? " across all topics" : ` in ${selectedTopic}`}
+            {topic === null ? " across all topics" : ` in ${topic}`}
           </p>
         </section>
 
@@ -236,7 +236,7 @@ export default function BlogTemplate({ basePath = "/blog", posts }: BlogTemplate
                       {post.timestamp !== null &&
                       index === 0 &&
                       !query &&
-                      selectedTopic === null &&
+                      topic === null &&
                       sort === "newest" ? (
                         <span className="mb-2 inline-block bg-main px-2 py-1 text-xs font-heading text-main-foreground">
                           Latest post

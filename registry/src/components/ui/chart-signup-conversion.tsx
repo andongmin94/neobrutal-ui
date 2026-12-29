@@ -60,9 +60,12 @@ export default function ChartSignupConversion({
   data?: readonly SignupConversionPoint[];
 }) {
   const [cohort, setCohort] = useState<keyof typeof cohorts>("Self-serve");
-  const data = (
-    supplied ?? stages.map((stage, index) => ({ stage, people: cohorts[cohort][index] }))
-  ).filter((row) => Number.isFinite(row.people));
+  const data =
+    supplied ?? stages.map((stage, index) => ({ stage, people: cohorts[cohort][index] }));
+  // Omitting a stage would compare the wrong steps or change the conversion endpoint.
+  if (data.some(({ people }) => !Number.isSafeInteger(people) || people < 0)) {
+    return <p role="status">Each stage needs a non-negative whole number of people.</p>;
+  }
   if (!data.length) return <p role="status">No signup conversion data.</p>;
   const counts = data.map((row) => row.people);
   const last = data[data.length - 1];

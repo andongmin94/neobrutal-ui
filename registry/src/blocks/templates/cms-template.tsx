@@ -226,6 +226,7 @@ function PostEditorPane({
             ref={titleInputRef}
             id="post-title"
             required
+            pattern=".*\S.*"
             value={post.title}
             onChange={(event) => onUpdate({ title: event.target.value })}
           />
@@ -381,7 +382,7 @@ export default function CmsTemplate({
       body: selectedPost.body.trim(),
       dirty: false,
       summary: selectedPost.summary.trim(),
-      title: getDisplayPostTitle(selectedPost),
+      title: selectedPost.title.trim(),
       updatedLabel: "Just now",
     };
     setPosts((current) => current.map((post) => (post.id === saved.id ? saved : post)));
@@ -537,6 +538,7 @@ export default function CmsTemplate({
               onSelect={(id) => {
                 setSelectedId(id);
                 setFeedback("");
+                requestAnimationFrame(() => titleInputRef.current?.focus());
               }}
             />
           </div>

@@ -28,7 +28,18 @@ type DropdownMenuContentProps = MenuPrimitive.Popup.Props &
   >;
 
 function DropdownMenu<Payload>({ dir, ...props }: DropdownMenuRootProps<Payload>) {
-  const menu = <MenuPrimitive.Root {...props} />;
+  const menu = (
+    <MenuPrimitive.Root
+      {...props}
+      onOpenChange={(open, details) => {
+        if (open && details.trigger?.getAttribute("aria-disabled") === "true") {
+          details.cancel();
+          return;
+        }
+        props.onOpenChange?.(open, details);
+      }}
+    />
+  );
   return dir ? <DirectionProvider direction={dir}>{menu}</DirectionProvider> : menu;
 }
 

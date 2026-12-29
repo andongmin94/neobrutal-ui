@@ -33,16 +33,27 @@ export default function ChartWorkAllocation({
   const [choice, setSelected] = useState<string>();
   const rows =
     supplied ?? sampleLabels.map((work, index) => ({ work, hours: periods[period][index] }));
+  const occurrences = new Map<string, number>();
   const data = rows
     .filter((row) => Number.isFinite(row.hours) && row.hours >= 0)
-    .map((row, index) => ({
-      ...row,
-      fill: `var(--chart-${(index % 5) + 1})`,
-    }));
+    .map(({ work, hours }, index) => {
+      const occurrence = (occurrences.get(work) ?? 0) + 1;
+      occurrences.set(work, occurrence);
+      return {
+        id: `${occurrence}:${work}`,
+        work: occurrence === 1 ? work : `${work} (${occurrence})`,
+        hours,
+        fill: `var(--chart-${(index % 5) + 1})`,
+      };
+    });
   if (!data.length) return <p role="status">No work allocation data.</p>;
   const workstreams = data.map((row) => row.work);
   const total = data.reduce((sum, row) => sum + row.hours, 0);
-  const selectedRow = data.find((row) => row.work === choice) ?? data[0];
+  const totalHours = total.toLocaleString("en-US", {
+    maximumSignificantDigits: 15,
+    useGrouping: false,
+  });
+  const selectedRow = data.find((row) => row.id === choice) ?? data[0];
   const selected = selectedRow.work;
 
   return (
@@ -70,14 +81,14 @@ export default function ChartWorkAllocation({
           )}
           <ChartSelect
             label="Inspect workstream"
-            value={selected}
+            value={selectedRow.id}
             onValueChange={setSelected}
-            options={workstreams.map((value) => ({ value, label: value }))}
+            options={data.map((row) => ({ value: row.id, label: row.work }))}
           />
         </div>
         <dl className="grid gap-4 border-y-2 border-border py-4 sm:grid-cols-3" aria-live="polite">
           {[
-            ["Total planned", `${total} h`],
+            ["Total planned", `${totalHours} h`],
             [selected, `${selectedRow.hours} h`],
             ["Share of total", formatChartShare(selectedRow.hours, total)],
           ].map(([label, value]) => (
@@ -126,7 +137,7 @@ export default function ChartWorkAllocation({
           </figcaption>
         </figure>
         <output className="border-l-4 border-main pl-3 text-sm leading-6">
-          {selected} accounts for {selectedRow.hours} of {total} planned hours. Changing the
+          {selected} accounts for {selectedRow.hours} of {totalHours} planned hours. Changing the
           inspector does not remove other workstreams from the total.
         </output>
         <details className="min-w-0 border-t-2 border-border pt-4">
@@ -146,10 +157,10 @@ export default function ChartWorkAllocation({
             </thead>
             <tbody>
               {data.map((row) => (
-                <tr key={row.work} className={selected === row.work ? "bg-background" : undefined}>
+                <tr key={row.id} className={selectedRow === row ? "bg-background" : undefined}>
                   <th scope="row" className="py-3 pr-2">
                     {row.work}
-                    {selected === row.work && <span className="sr-only">, selected</span>}
+                    {selectedRow === row && <span className="sr-only">, selected</span>}
                   </th>
                   <td>{row.hours}</td>
                   <td>{formatChartShare(row.hours, total)}</td>
