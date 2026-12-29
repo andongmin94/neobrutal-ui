@@ -18,6 +18,9 @@ import { createRoot } from "react-dom/client";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "${ui}/input-otp";
 import { Command, CommandInput, CommandList, CommandGroup, CommandItem, CommandSeparator } from "${ui}/command";
 ${!hasNumberField ? `import Payments from "${ui}/data-table";` : glass ? `import { SettingsTemplate as Settings } from "${ui}/templates/template-settings";` : 'import { SettingsPanel as Settings } from "@/components/blocks/settings-panel";'}
+import { Input } from "${ui}/input";
+import { InputGroup, InputGroupInput } from "${ui}/input-group";
+${hasNumberField ? `import { Field, FieldControl } from "${ui}/field";` : ""}
 import { Slider } from "${ui}/slider";
 import { Checkbox } from "${ui}/checkbox";
 import { Switch } from "${ui}/switch";
@@ -206,6 +209,29 @@ function Archive() {
     publishedAt:date,publishedLabel:date,published:date
   }));
   return <BlogTemplate posts={posts}/>;
+}
+
+function Composition() {
+  const [count, submit] = React.useReducer(n => n + 1, 0);
+  const search = {
+    type:"search",
+    onKeyDownCapture: event => {event.currentTarget.dataset.lastKey = event.key;}
+  };
+  return <form onSubmit={event=>{event.preventDefault();submit()}}>
+    <Input aria-label="Title" type="text"/>
+    <Input aria-label="Search" {...search}/>
+    <InputGroup><InputGroupInput aria-label="Grouped" {...search}/></InputGroup>
+    ${
+      hasNumberField
+        ? `
+    <Field name="filter"><FieldControl aria-label="Field" {...search}/></Field>
+    <Combobox items={["Alpha","Beta"]}><ComboboxInput aria-label="Fruit" {...search}/></Combobox>
+    `
+        : ""
+    }
+    <button type="submit">Save</button>
+    <output>{count}</output>
+  </form>;
 }
 
 function Connected() {
@@ -460,7 +486,7 @@ ${
     : ""
 }
 const Example = {
-  Controls, Guards, Controlled, Actions, Slides, Archive, Timings, Codes, Report,
+  Composition, Controls, Guards, Controlled, Actions, Slides, Archive, Timings, Codes, Report,
   Plans, Shortcuts, Activity, Latency, Totals, Connected, ActionList, MenuActions, Topics, Editor,
   ${hasNumberField ? "Ticker, Records, SearchSelection, DueDate, PendingEditor, PendingSettings, PendingRecords," : "Payments,"}
   ${glass ? "Inquiry, Dates, Traffic," : ""}

@@ -42,6 +42,56 @@ async function mount(page, example) {
 const submitted = (page) =>
   page.locator("form").evaluate((form) => Object.fromEntries(new FormData(form)));
 
+test("IME confirmation never submits early and canceling preserves the committed search", async ({
+  page,
+  browserName,
+}) => {
+  await mount(page, "Composition");
+  const names = ["Title", "Search", "Grouped", ...(hasNumberField ? ["Field", "Fruit"] : [])];
+  for (const name of names) {
+    const field = page.getByLabel(name, { exact: true });
+    const canceled = await field.evaluate((el) => {
+      function keydown(key) {
+        const event = new KeyboardEvent("keydown", {
+          key,
+          bubbles: true,
+          cancelable: true,
+          isComposing: true,
+        });
+        el.dispatchEvent(event);
+        return event.defaultPrevented;
+      }
+      return [keydown("Enter"), keydown("Escape")];
+    });
+    expect(canceled, name).toEqual([true, name !== "Title"]);
+    if (name !== "Title") await expect(field).toHaveAttribute("data-last-key", "Escape");
+  }
+  // Use the browser IME to exercise native search clearing and form submission.
+  if (browserName === "chromium") {
+    const session = await page.context().newCDPSession(page);
+    const compose = (text) =>
+      session.send("Input.imeSetComposition", {
+        text,
+        selectionStart: text.length,
+        selectionEnd: text.length,
+      });
+    const search = page.getByLabel("Search", { exact: true });
+    await search.fill("chart ");
+    await compose("버튼");
+    await page.keyboard.press("Escape");
+    await compose("");
+    await expect(search).toHaveValue("chart ");
+    await compose("버튼");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("output")).toHaveText("0");
+    await session.send("Input.insertText", { text: "버튼" });
+    await expect(search).toHaveValue("chart 버튼");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("output")).toHaveText("1");
+    await session.detach();
+  }
+});
+
 test("external form owners can mount after their fields and reset only their own values", async ({
   page,
 }) => {

@@ -353,7 +353,7 @@ test("data table sort controls fit at 320px", async ({ page }) => {
 });
 
 test("select commits a new value and closes its popup", async ({ page }) => {
-  const { preview } = await open(page, components.get("select"));
+  const { preview, errors } = await open(page, components.get("select"));
   const trigger = preview.getByRole("combobox").first();
   if (await trigger.evaluate((el) => el instanceof HTMLSelectElement)) {
     const current = await trigger.inputValue();
@@ -395,7 +395,16 @@ test("select commits a new value and closes its popup", async ({ page }) => {
       await expect(trigger).toBeFocused();
       await expect(value).toHaveText(key === "Escape" ? before : wanted, { useInnerText: true });
     }
+    // Pressing Enter can move an animated trigger while a short popup is being measured.
+    await page.setViewportSize({ width: 320, height: 480 });
+    await trigger.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await trigger.press("Enter");
+    await expectPopupFits(popup);
+    await page.keyboard.press("Escape");
+    await expect(popup).toBeHidden();
+    await expect(trigger).toBeFocused();
   }
+  expect(errors).toEqual([]);
 });
 test("checkbox toggles twice via the keyboard", async ({ page }) => {
   const { preview } = await open(page, components.get("checkbox"));
@@ -460,18 +469,23 @@ async function expectPopupFits(popup) {
     .toBe(true);
 }
 
-for (const name of ["popover", "hover-card"]) {
+for (const name of ["popover", "hover-card", "date-picker"]) {
+  if (!components.has(name)) continue;
   test(name + " keeps all its content reachable on a short screen", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 480 });
     const { preview, errors } = await open(page, components.get(name));
-    const trigger = preview.getByRole(name === "popover" ? "button" : "link").first();
-    await trigger.evaluate((el) => el.scrollIntoView({ block: "center" }));
-    if (name === "popover") await trigger.press("Enter");
-    else await trigger.hover();
-    const popup = page.locator('[data-slot="' + name + '-content"]').first();
+    const hover = name === "hover-card";
+    const trigger = preview.getByRole(hover ? "link" : "button").first();
+    await trigger.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    if (hover) await trigger.hover();
+    else await trigger.press("Enter");
+    const popup = page
+      .locator(hover ? '[data-slot="hover-card-content"]' : '[data-slot="popover-content"]')
+      .first();
     await expectPopupFits(popup);
     await page.keyboard.press("Escape");
     await expect(popup).toBeHidden();
+    if (!hover) await expect(trigger).toBeFocused();
     expect(errors).toEqual([]);
   });
 }

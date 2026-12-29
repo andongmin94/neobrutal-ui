@@ -1,5 +1,6 @@
 "use client";
 
+import { guardInputComposition } from "@/components/ui/input";
 import { Link, useRouter } from "fumapress/client";
 import { BookOpen, Box, Search, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -290,6 +291,7 @@ export function SidebarNav({
                     ref={searchInput}
                     value={componentQuery}
                     type="search"
+                    onKeyDownCapture={guardInputComposition}
                     placeholder="Filter components"
                     aria-label="Filter components"
                     onChange={(event) => setComponentQuery(event.target.value)}

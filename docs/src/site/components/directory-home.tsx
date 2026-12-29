@@ -1,5 +1,6 @@
 "use client";
 
+import { guardInputComposition } from "@/components/ui/input";
 import {
   ArrowRight,
   Bell,
@@ -142,6 +143,7 @@ export function DirectoryHome() {
             ref={searchInput}
             value={query}
             type="search"
+            onKeyDownCapture={guardInputComposition}
             placeholder="Search components…"
             aria-label="Search component directory"
             onChange={(event) => setFilter("q", event.target.value)}

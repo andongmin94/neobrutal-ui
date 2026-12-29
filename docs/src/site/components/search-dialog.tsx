@@ -1,5 +1,6 @@
 "use client";
 
+import { guardInputComposition } from "@/components/ui/input";
 import { Dialog } from "@base-ui/react/dialog";
 import { useRouter } from "fumapress/client";
 import { useStaticSearch } from "fumadocs-core/search/client/orama-static";
@@ -185,6 +186,7 @@ export default function SearchDialog({
             ref={input}
             value={search}
             type="search"
+            onKeyDownCapture={guardInputComposition}
             placeholder="Search docs and components"
             aria-label="Search docs and components"
             role="combobox"
