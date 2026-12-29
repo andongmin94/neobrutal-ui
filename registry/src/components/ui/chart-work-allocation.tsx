@@ -6,6 +6,7 @@ import { Pie, PieChart } from "recharts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   ChartContainer,
+  ChartDataDetails,
   ChartSelect,
   ChartTooltip,
   ChartTooltipContent,
@@ -140,9 +141,8 @@ export default function ChartWorkAllocation({
           {selected} accounts for {selectedRow.hours} of {totalHours} planned hours. Changing the
           inspector does not remove other workstreams from the total.
         </output>
-        <details className="min-w-0 border-t-2 border-border pt-4">
-          <summary className="cursor-pointer text-sm font-heading">View allocation data</summary>
-          <table className="mt-3 w-full text-left text-xs tabular-nums">
+        <ChartDataDetails label="View allocation data">
+          <table className="w-full text-left text-xs tabular-nums">
             <caption className="pb-3 text-left">
               {!supplied && `${period} period. `}Shares use the total of all workstreams.
             </caption>
@@ -168,7 +168,7 @@ export default function ChartWorkAllocation({
               ))}
             </tbody>
           </table>
-        </details>
+        </ChartDataDetails>
       </CardContent>
     </Card>
   );

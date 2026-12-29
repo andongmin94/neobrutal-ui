@@ -6,6 +6,7 @@ import { CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from "rec
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   ChartContainer,
+  ChartDataDetails,
   ChartSelect,
   ChartTooltip,
   ChartTooltipContent,
@@ -149,9 +150,8 @@ export default function ChartServiceLatency({
             ? `Daily p95 exceeded budget on ${breaches.map((row) => row.day).join(", ")}.`
             : "Every daily p95 stayed within budget."}
         </output>
-        <details className="min-w-0 border-t-2 border-border pt-4">
-          <summary className="cursor-pointer text-sm font-heading">View latency data</summary>
-          <table className="mt-3 w-full text-left text-xs tabular-nums">
+        <ChartDataDetails label="View latency data">
+          <table className="w-full text-left text-xs tabular-nums">
             <caption className="pb-3 text-left text-foreground/75">
               {!supplied && `${service}. `}Values in milliseconds. Daily percentiles are not a
               pooled weekly percentile.
@@ -178,7 +178,7 @@ export default function ChartServiceLatency({
               ))}
             </tbody>
           </table>
-        </details>
+        </ChartDataDetails>
       </CardContent>
     </Card>
   );

@@ -315,6 +315,12 @@
   }
 }
 
+@media (max-width: 375px) {
+  .component-preview[data-component^="chart-"] .component-preview__canvas {
+    padding-inline: 0.5rem;
+  }
+}
+
 .component-preview[data-density="compact"] .component-preview__canvas {
   min-height: 9rem;
   padding: 2rem 1.5rem;

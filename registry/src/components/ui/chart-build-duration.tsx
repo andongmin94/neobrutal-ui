@@ -6,6 +6,7 @@ import { CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from "rec
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   ChartContainer,
+  ChartDataDetails,
   ChartSelect,
   ChartTooltip,
   ChartTooltipContent,
@@ -169,9 +170,8 @@ export default function ChartBuildDuration({
           {breaches} of {data.length} cold runs exceeded budget. Summaries and the table compare
           both runs even when a plotted series is hidden.
         </output>
-        <details className="min-w-0 border-t-2 border-border pt-4">
-          <summary className="cursor-pointer text-sm font-heading">View build data</summary>
-          <table className="mt-3 w-full text-left text-xs tabular-nums">
+        <ChartDataDetails label="View build data">
+          <table className="w-full text-left text-xs tabular-nums">
             <caption className="pb-3 text-left">
               Paired run durations. Time saved is cold minus cached, in seconds.
             </caption>
@@ -197,7 +197,7 @@ export default function ChartBuildDuration({
               ))}
             </tbody>
           </table>
-        </details>
+        </ChartDataDetails>
       </CardContent>
     </Card>
   );

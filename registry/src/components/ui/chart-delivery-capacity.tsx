@@ -6,6 +6,7 @@ import { Bar, BarChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from "recha
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   ChartContainer,
+  ChartDataDetails,
   ChartSelect,
   ChartTooltip,
   ChartTooltipContent,
@@ -187,9 +188,8 @@ export default function ChartDeliveryCapacity({
           {metPlan} of {data.length} sprints met or exceeded plan. The variance is delivered minus
           planned, not a percentage.
         </output>
-        <details className="min-w-0 border-t-2 border-border pt-4">
-          <summary className="cursor-pointer text-sm font-heading">View delivery data</summary>
-          <table className="mt-3 w-full text-left text-xs tabular-nums">
+        <ChartDataDetails label="View delivery data">
+          <table className="w-full text-left text-xs tabular-nums">
             <caption className="pb-3 text-left">
               {!supplied && `${team}. `}Item counts for {data.length} sprints with both
               measurements.
@@ -216,7 +216,7 @@ export default function ChartDeliveryCapacity({
               ))}
             </tbody>
           </table>
-        </details>
+        </ChartDataDetails>
       </CardContent>
     </Card>
   );

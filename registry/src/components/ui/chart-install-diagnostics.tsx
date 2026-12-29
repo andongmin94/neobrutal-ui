@@ -6,6 +6,7 @@ import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   ChartContainer,
+  ChartDataDetails,
   ChartSelect,
   ChartTooltip,
   ChartTooltipContent,
@@ -161,9 +162,8 @@ export default function ChartInstallDiagnostics({
             ? `${largest.stage} takes ${formatDuration(largest.durationMs)} of ${formatDuration(total)}. Unit changes only affect formatting, not the underlying measurements.`
             : "No elapsed time was recorded for these stages."}
         </output>
-        <details className="min-w-0 border-t-2 border-border pt-4">
-          <summary className="cursor-pointer text-sm font-heading">View installation data</summary>
-          <table className="mt-3 w-full text-left text-xs tabular-nums">
+        <ChartDataDetails label="View installation data">
+          <table className="w-full text-left text-xs tabular-nums">
             <caption className="pb-3 text-left">
               {!supplied && `${profile} trace. `}All durations displayed in{" "}
               {unit === "ms" ? "milliseconds" : "seconds"}.
@@ -189,7 +189,7 @@ export default function ChartInstallDiagnostics({
               ))}
             </tbody>
           </table>
-        </details>
+        </ChartDataDetails>
       </CardContent>
     </Card>
   );

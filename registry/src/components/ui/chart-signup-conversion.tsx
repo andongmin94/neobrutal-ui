@@ -6,6 +6,7 @@ import { Bar, BarChart, CartesianGrid, Text, XAxis, YAxis } from "recharts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   ChartContainer,
+  ChartDataDetails,
   ChartSelect,
   ChartTooltip,
   ChartTooltipContent,
@@ -179,9 +180,8 @@ export default function ChartSignupConversion({
             ? `Largest drop: ${largestDrop.from} → ${largestDrop.to}. ${number.format(largestDrop.lost)} people did not reach the next stage.`
             : "No drop between stages."}
         </output>
-        <details className="min-w-0 border-t-2 border-border pt-4">
-          <summary className="cursor-pointer text-sm font-heading">View conversion data</summary>
-          <table className="mt-3 w-full text-left text-xs tabular-nums">
+        <ChartDataDetails label="View conversion data">
+          <table className="w-full text-left text-xs tabular-nums">
             <caption className="pb-3 text-left text-foreground/75">
               {!supplied && `${cohort}. `}Step conversion uses the previous stage as its
               denominator.
@@ -207,7 +207,7 @@ export default function ChartSignupConversion({
               ))}
             </tbody>
           </table>
-        </details>
+        </ChartDataDetails>
       </CardContent>
     </Card>
   );

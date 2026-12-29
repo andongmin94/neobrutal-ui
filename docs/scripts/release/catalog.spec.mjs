@@ -71,6 +71,42 @@ async function fits(documents) {
       .poll(() => doc.evaluate((el) => el.scrollWidth - el.clientWidth))
       .toBeLessThanOrEqual(1);
 }
+async function checkNarrowData(page, preview) {
+  await page.setViewportSize({ width: 320, height: 520 });
+  const summary = preview.locator("details > summary").first();
+  await summary.press("Enter");
+  const table = preview.getByRole("table");
+  await expect(table).toBeVisible();
+  const split = await table.evaluate((el) => {
+    const range = document.createRange();
+    const broken = [];
+    // Headers may wrap between words. Values such as $16,400 must remain intact.
+    for (const cell of el.querySelectorAll("th, td")) {
+      for (const node of cell.childNodes) {
+        if (node.nodeType !== Node.TEXT_NODE) continue;
+        for (const word of node.data.matchAll(/\S+/g)) {
+          range.setStart(node, word.index);
+          range.setEnd(node, word.index + word[0].length);
+          const lines = [...range.getClientRects()]
+            .filter((r) => r.width > 0)
+            .map((r) => Math.round(r.top));
+          if (new Set(lines).size > 1) broken.push(word[0]);
+        }
+      }
+    }
+    return broken;
+  });
+  expect(split).toEqual([]);
+  const region = table.locator("..");
+  if (await region.evaluate((el) => el.scrollWidth > el.clientWidth + 1)) {
+    await expect(region).toHaveAccessibleName(/\S/);
+    await summary.press("Tab");
+    await expect(region).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => region.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  }
+}
+
 for (const item of pages) {
   test.describe(item.name, () => {
     test("served item matches the build and all direct dependencies resolve", async ({
@@ -153,6 +189,10 @@ for (const item of pages) {
       await preview.scrollIntoViewIfNeeded();
       await expect(preview).toBeInViewport();
       await fits(documents);
+      if (item.kind === "chart") {
+        await checkNarrowData(page, preview);
+        await fits(documents);
+      }
       expect(errors).toEqual([]);
     });
     test("interactive controls have names and keyboard focus can enter the preview", async ({
@@ -746,5 +786,26 @@ for (const [name, count, values] of [
     const cells = await rows.first().locator("th,td").allInnerTexts();
     const numbers = cells.map((value) => Number.parseFloat(value.trim()));
     for (const value of values) expect(numbers).toContain(value);
+    if (name === "chart-install-diagnostics") {
+      const unit = preview.getByRole("combobox", { name: /unit/i });
+      const column = table.getByRole("columnheader", { name: /^Duration/ });
+      const duration = rows
+        .nth(1)
+        .locator("th,td")
+        .nth(await column.evaluate((th) => th.cellIndex));
+      const share = rows.nth(1).locator("td").last();
+      const initialShare = await share.innerText();
+      const inHeading = (await column.innerText()).includes("(ms)");
+      await expect(duration).toHaveText(inHeading ? "840" : "840 ms");
+      if (await unit.evaluate((el) => el.tagName === "SELECT")) {
+        await unit.selectOption({ label: "Seconds" });
+      } else {
+        await unit.click();
+        await page.getByRole("option", { name: "Seconds", exact: true }).click();
+      }
+      await expect(column).toHaveText(inHeading ? "Duration (s)" : "Duration");
+      await expect(duration).toHaveText(inHeading ? "0.84" : "0.84 s");
+      await expect(share).toHaveText(initialShare);
+    }
   });
 }

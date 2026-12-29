@@ -27,12 +27,19 @@ type DropdownMenuContentProps = MenuPrimitive.Popup.Props &
     | "sticky"
   >;
 
+// Base UI may open on the next frame, after a previously disabled trigger unlocks.
+const disabledPresses = new WeakSet<Event>();
+
 function DropdownMenu<Payload>({ dir, ...props }: DropdownMenuRootProps<Payload>) {
   const menu = (
     <MenuPrimitive.Root
       {...props}
       onOpenChange={(open, details) => {
-        if (open && details.trigger?.getAttribute("aria-disabled") === "true") {
+        if (
+          open &&
+          (disabledPresses.has(details.event) ||
+            details.trigger?.getAttribute("aria-disabled") === "true")
+        ) {
           details.cancel();
           return;
         }
@@ -48,7 +55,17 @@ function DropdownMenuPortal(props: MenuPrimitive.Portal.Props) {
 }
 
 function DropdownMenuTrigger<Payload>(props: MenuPrimitive.Trigger.Props<Payload>) {
-  return <MenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />;
+  return (
+    <MenuPrimitive.Trigger
+      data-slot="dropdown-menu-trigger"
+      {...props}
+      onMouseDown={(event) => {
+        if (event.currentTarget.getAttribute("aria-disabled") === "true")
+          disabledPresses.add(event.nativeEvent);
+        props.onMouseDown?.(event);
+      }}
+    />
+  );
 }
 
 function DropdownMenuContent({

@@ -141,6 +141,30 @@ test("command dividers stay decorative and keyboard navigation crosses groups", 
   await expect(input).toHaveAttribute("aria-activedescendant", await last.getAttribute("id"));
 });
 
+test("a disabled press stays canceled if the menu unlocks before the next frame", async ({
+  page,
+}) => {
+  await mount(page, "MenuActions");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const disabled = button(glass ? "Working" : "Options");
+  await expect(disabled).toHaveAttribute("aria-disabled", "true");
+  // Finish the pending operation after the trigger receives mousedown, before its deferred open.
+  await button("Enable").evaluate((enable) => {
+    document.addEventListener("mousedown", () => enable.click(), { once: true });
+  });
+  await disabled.click({ force: true });
+  const active = button(glass ? "Actions" : "Options");
+  await expect(active).toBeEnabled();
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+  await expect(page.locator("output")).toHaveText("0");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await active.click();
+  await expect(page.getByRole("menuitem", { name: "Export" })).toBeVisible();
+  await expect(page.locator("output")).toHaveText("1");
+});
+
 test("disabled menu buttons block pointer and keyboard opening while remaining focusable", async ({
   page,
 }) => {

@@ -423,6 +423,7 @@ function getPayloadConfigFromPayload(config: ChartConfig, payload: unknown, key:
 }
 
 export {
+  ChartDataDetails,
   ChartSelect,
   ChartContainer,
   ChartTooltip,
@@ -431,6 +432,25 @@ export {
   ChartLegendContent,
   ChartStyle,
 };
+
+function ChartDataDetails({ label, children }: { label: string; children: React.ReactNode }) {
+  const id = React.useId();
+  return (
+    <details className="min-w-0 border-t-2 border-border pt-4">
+      <summary id={id} className="cursor-pointer text-sm font-heading">
+        {label}
+      </summary>
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Keyboard access to the data-table scroll area. */}
+      <section
+        tabIndex={0}
+        aria-labelledby={id}
+        className="mt-3 max-w-full overflow-x-auto [overflow-wrap:normal] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&_td]:whitespace-nowrap [&_td:not(:last-child)]:pe-2 [&_th:last-child]:pr-0 [&_tbody_th]:max-w-56 [&_tbody_th]:[overflow-wrap:break-word]"
+      >
+        {children}
+      </section>
+    </details>
+  );
+}
 
 function ChartSelect({
   label,

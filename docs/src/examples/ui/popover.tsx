@@ -16,20 +16,18 @@ export default function PopoverDemo() {
     <Popover>
       <PopoverTrigger render={<Button variant="noShadow" />}>View release status</PopoverTrigger>
       <PopoverContent className="w-[min(22rem,calc(100vw-2rem))]">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <PopoverTitle>Release candidate</PopoverTitle>
-            <PopoverDescription className="mt-1">
-              All required consumer checks completed successfully.
-            </PopoverDescription>
-          </div>
-          <span className="rounded-base border-2 border-border bg-main px-2 py-1 text-xs font-heading text-main-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <PopoverTitle>Release candidate</PopoverTitle>
+          <span className="shrink-0 rounded-base border-2 border-border bg-main px-2 py-1 text-xs font-heading text-main-foreground">
             Ready
           </span>
         </div>
-        <ul className="mt-4 divide-y-2 divide-border border-y-2 border-border">
+        <PopoverDescription className="mt-1 text-sm">
+          All required consumer checks completed successfully.
+        </PopoverDescription>
+        <ul className="mt-3 divide-y-2 divide-border border-y-2 border-border">
           {checks.map((check) => (
-            <li key={check} className="flex items-center gap-3 py-3 text-sm">
+            <li key={check} className="flex items-center gap-3 py-2 text-sm">
               <Check className="size-4 shrink-0" aria-hidden="true" />
               {check}
             </li>
@@ -37,7 +35,7 @@ export default function PopoverDemo() {
         </ul>
         <a
           href="/docs/registry"
-          className="mt-4 inline-flex items-center gap-2 font-heading underline underline-offset-4"
+          className="mt-3 inline-flex items-center gap-2 text-sm font-heading underline underline-offset-4"
         >
           Review registry guidance
           <ExternalLink className="size-4" aria-hidden="true" />

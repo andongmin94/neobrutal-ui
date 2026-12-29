@@ -6,6 +6,7 @@ import { Bar, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from "recharts"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   ChartContainer,
+  ChartDataDetails,
   ChartSelect,
   ChartTooltip,
   ChartTooltipContent,
@@ -157,38 +158,34 @@ export default function ChartRevenueTarget({
             : "No positive target for this period."}{" "}
           {belowTarget} of {data.length} weeks below plan.
         </output>
-        <details className="min-w-0 border-t-2 border-border pt-4">
-          <summary className="cursor-pointer text-sm font-heading">View revenue data</summary>
-          {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Keyboard access to the data-table scroll area. */}
-          <section tabIndex={0} aria-label="Revenue values" className="mt-3 overflow-x-auto">
-            <table className="w-full text-left text-xs tabular-nums">
-              <caption className="pb-3 text-left text-foreground/75">
-                {data.length} weeks with both revenue and target values. USD.
-              </caption>
-              <thead>
-                <tr>
-                  {["Week", "Revenue", "Target", "Variance"].map((label) => (
-                    <th key={label} scope="col" className="border-b-2 border-border py-2 pr-3">
-                      {label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {data.map((row) => (
-                  <tr key={row.week}>
-                    <th scope="row" className="py-2 pr-3">
-                      {row.week}
-                    </th>
-                    <td className="pr-3">{money.format(row.revenue)}</td>
-                    <td className="pr-3">{money.format(row.target)}</td>
-                    <td>{money.format((row.revenueCents - row.targetCents) / 100)}</td>
-                  </tr>
+        <ChartDataDetails label="View revenue data">
+          <table className="w-full text-left text-xs tabular-nums">
+            <caption className="pb-3 text-left text-foreground/75">
+              {data.length} weeks with both revenue and target values. USD.
+            </caption>
+            <thead>
+              <tr>
+                {["Week", "Revenue", "Target", "Variance"].map((label) => (
+                  <th key={label} scope="col" className="border-b-2 border-border py-2 pr-3">
+                    {label}
+                  </th>
                 ))}
-              </tbody>
-            </table>
-          </section>
-        </details>
+              </tr>
+            </thead>
+            <tbody>
+              {data.map((row) => (
+                <tr key={row.week}>
+                  <th scope="row" className="py-2 pr-3">
+                    {row.week}
+                  </th>
+                  <td className="pr-3">{money.format(row.revenue)}</td>
+                  <td className="pr-3">{money.format(row.target)}</td>
+                  <td>{money.format((row.revenueCents - row.targetCents) / 100)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ChartDataDetails>
       </CardContent>
     </Card>
   );

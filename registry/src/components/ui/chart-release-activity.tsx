@@ -6,6 +6,7 @@ import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   ChartContainer,
+  ChartDataDetails,
   ChartSelect,
   ChartTooltip,
   ChartTooltipContent,
@@ -165,9 +166,8 @@ export default function ChartReleaseActivity({
             ? "Each release with activity totals 100%. A larger share does not necessarily mean more events."
             : "Stack height is total activity. The solid and dashed boundaries separate installs and updates."}
         </output>
-        <details className="min-w-0 border-t-2 border-border pt-4">
-          <summary className="cursor-pointer text-sm font-heading">View activity data</summary>
-          <table className="mt-3 w-full text-left text-xs tabular-nums">
+        <ChartDataDetails label="View activity data">
+          <table className="w-full text-left text-xs tabular-nums">
             <caption className="pb-3 text-left">
               The same {data.length} releases. Update share uses each release&apos;s total.
             </caption>
@@ -193,7 +193,7 @@ export default function ChartReleaseActivity({
               ))}
             </tbody>
           </table>
-        </details>
+        </ChartDataDetails>
       </CardContent>
     </Card>
   );
