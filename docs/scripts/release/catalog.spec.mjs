@@ -456,6 +456,37 @@ test("data table sort controls fit at 320px", async ({ page }) => {
     .toBe(true);
 });
 
+test("button keeps long labels inside a narrow action column", async ({ page }) => {
+  const { preview, errors } = await open(page, components.get("button"));
+  const button = preview.getByRole("button").first();
+  const overflow = await button.evaluate((el) => {
+    const column = el.parentElement;
+    column.style.width = "144px";
+    const label = el.querySelector(".lq-button-state[data-current]") ?? el;
+    const range = document.createRange();
+    return [
+      "Save changes to this workspace",
+      "워크스페이스 변경사항 저장",
+      "ServiceConfigurationAndNotifications",
+    ].map((text) => {
+      label.textContent = text;
+      range.selectNodeContents(label);
+      const rect = el.getBoundingClientRect();
+      const content = range.getBoundingClientRect();
+      return Math.max(
+        0,
+        rect.width - column.clientWidth,
+        rect.left - content.left,
+        content.right - rect.right,
+        rect.top - content.top,
+        content.bottom - rect.bottom,
+      );
+    });
+  });
+  for (const pixels of overflow) expect(pixels).toBeLessThanOrEqual(1);
+  expect(errors).toEqual([]);
+});
+
 test("select commits a new value and closes its popup", async ({ page }) => {
   const { preview, errors } = await open(page, components.get("select"));
   const trigger = preview.getByRole("combobox").first();

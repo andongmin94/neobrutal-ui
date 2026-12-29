@@ -56,14 +56,14 @@ function Calendar({
           defaultClassNames.nav,
         ),
         button_previous: cn(
-          buttonVariants({ variant: buttonVariant }),
+          buttonVariants({ variant: buttonVariant, size: "icon" }),
           "pointer-events-auto z-10 size-8 bg-transparent p-0 text-foreground select-none aria-disabled:opacity-50",
           props.navLayout !== "after" && "absolute start-0",
           props.navLayout === "around" && "top-0",
           defaultClassNames.button_previous,
         ),
         button_next: cn(
-          buttonVariants({ variant: buttonVariant }),
+          buttonVariants({ variant: buttonVariant, size: "icon" }),
           "pointer-events-auto z-10 size-8 bg-transparent p-0 text-foreground select-none aria-disabled:opacity-50",
           props.navLayout !== "after" && "absolute end-0",
           props.navLayout === "around" && "top-0",

@@ -107,7 +107,8 @@ function PaymentActions({ payment }: { payment: Payment }) {
           render={
             <Button
               variant="noShadow"
-              className="size-8 p-0"
+              size="icon"
+              className="size-8"
               aria-disabled={copy === "pending" || undefined}
               aria-busy={copy === "pending" || undefined}
             />
