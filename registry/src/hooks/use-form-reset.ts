@@ -2,6 +2,11 @@
 
 import * as React from "react";
 
+function assignRef<T>(ref: React.Ref<T> | undefined, node: T | null) {
+  if (typeof ref === "function") return ref(node);
+  if (ref) ref.current = node;
+}
+
 // Restore the primitive's own defaults, including its visible state and hidden inputs.
 // A canceled reset must not remount anything, and controlled values belong to the caller.
 export function useFormReset<T extends HTMLElement>(
@@ -14,8 +19,7 @@ export function useFormReset<T extends HTMLElement>(
   const ref = React.useCallback(
     (node: T | null) => {
       element.current = node;
-      if (typeof forwardedRef === "function") return forwardedRef(node);
-      if (forwardedRef) forwardedRef.current = node;
+      return assignRef(forwardedRef, node);
     },
     [forwardedRef],
   );

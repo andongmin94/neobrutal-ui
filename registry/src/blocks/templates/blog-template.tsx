@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowUpRight, Clock3, FileText, Search, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -17,10 +17,31 @@ function getPostHref(basePath: string, slug: string) {
   return `${basePath.replace(/\/$/, "")}/${encodeURIComponent(slug)}`;
 }
 
+type ArchiveFilters = {
+  query: string;
+  topic: string | null;
+  sort: "newest" | "oldest" | "shortest";
+};
+
+const defaultFilters: ArchiveFilters = { query: "", topic: null, sort: "newest" };
+
+function initialFilters(): ArchiveFilters {
+  if (typeof window === "undefined") return defaultFilters;
+  const saved = window.history.state?.blogArchive;
+  return saved?.path === window.location.pathname ? saved : defaultFilters;
+}
+
+// Match the server on hydration before applying this history entry's filters.
+const subscribeHydration = () => () => {};
+
 export default function BlogTemplate({ basePath = "/blog", posts }: BlogTemplateProps) {
-  const [query, setQuery] = useState("");
-  const [topic, setTopic] = useState<string | null>(null);
-  const [sort, setSort] = useState("newest");
+  const [filters, setFilters] = useState(initialFilters);
+  const hydrated = useSyncExternalStore(
+    subscribeHydration,
+    () => true,
+    () => false,
+  );
+  const { query, topic, sort } = hydrated ? filters : defaultFilters;
   const searchInputRef = useRef<HTMLInputElement>(null);
   const topics = [...new Set(posts.map((post) => post.topic))];
   const selectedTopic = topic !== null && topics.includes(topic) ? topic : null;
@@ -35,14 +56,6 @@ export default function BlogTemplate({ basePath = "/blog", posts }: BlogTemplate
       "",
     );
   }
-
-  useEffect(() => {
-    const saved = window.history.state?.blogArchive;
-    if (saved?.path !== window.location.pathname) return;
-    setQuery(saved.query);
-    setTopic(saved.topic);
-    setSort(saved.sort);
-  }, []);
 
   const filteredPosts = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -123,7 +136,7 @@ export default function BlogTemplate({ basePath = "/blog", posts }: BlogTemplate
                 role="searchbox"
                 enterKeyHint="search"
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => setFilters({ ...filters, query: event.target.value })}
                 placeholder="Search posts..."
                 className="h-11 scroll-mt-24 bg-secondary-background pr-11 pl-10"
               />
@@ -134,7 +147,7 @@ export default function BlogTemplate({ basePath = "/blog", posts }: BlogTemplate
                   variant="ghost"
                   className="absolute top-1/2 right-2 -translate-y-1/2"
                   onClick={() => {
-                    setQuery("");
+                    setFilters({ ...filters, query: "" });
                     searchInputRef.current?.focus();
                   }}
                   aria-label="Clear search"
@@ -152,7 +165,7 @@ export default function BlogTemplate({ basePath = "/blog", posts }: BlogTemplate
                 size="sm"
                 variant={selectedTopic === null ? "default" : "neutral"}
                 aria-pressed={selectedTopic === null}
-                onClick={() => setTopic(null)}
+                onClick={() => setFilters({ ...filters, topic: null })}
               >
                 All topics
               </Button>
@@ -164,7 +177,7 @@ export default function BlogTemplate({ basePath = "/blog", posts }: BlogTemplate
                   className="h-auto min-h-9 max-w-full whitespace-normal py-1.5 wrap-anywhere"
                   variant={selectedTopic === item ? "default" : "neutral"}
                   aria-pressed={selectedTopic === item}
-                  onClick={() => setTopic(item)}
+                  onClick={() => setFilters({ ...filters, topic: item })}
                 >
                   {item}
                 </Button>
@@ -174,7 +187,9 @@ export default function BlogTemplate({ basePath = "/blog", posts }: BlogTemplate
               Sort posts
               <select
                 value={sort}
-                onChange={(event) => setSort(event.target.value)}
+                onChange={(event) =>
+                  setFilters({ ...filters, sort: event.target.value as typeof sort })
+                }
                 className="min-h-10 rounded-base border-2 border-border bg-secondary-background px-3 text-sm text-foreground"
               >
                 <option value="newest">Newest first</option>
@@ -251,8 +266,7 @@ export default function BlogTemplate({ basePath = "/blog", posts }: BlogTemplate
                 type="button"
                 variant="neutral"
                 onClick={() => {
-                  setTopic(null);
-                  setQuery("");
+                  setFilters({ ...filters, query: "", topic: null });
                   searchInputRef.current?.focus();
                 }}
               >
