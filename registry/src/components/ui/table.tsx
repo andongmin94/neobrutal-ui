@@ -13,7 +13,7 @@ function Table({
       {...containerProps}
       data-slot="table-container"
       className={cn(
-        "relative w-full min-w-0 overflow-auto focus-visible:outline-1 focus-visible:outline-offset-0 focus-visible:outline-ring",
+        "relative w-full min-w-0 overflow-auto has-focus-visible:scroll-px-[40%] focus-visible:outline-1 focus-visible:outline-offset-0 focus-visible:outline-ring",
         containerProps?.className,
       )}
     >

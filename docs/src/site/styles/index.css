@@ -5,6 +5,11 @@
     box-sizing: border-box;
   }
 
+  /* Reserve the sticky header during focus navigation without adding to hash-link offsets. */
+  :root:has(.site-frame :focus-visible) {
+    scroll-padding-top: calc(var(--header-height) + 8px);
+  }
+
   #main-content,
   #components,
   .md-heading {

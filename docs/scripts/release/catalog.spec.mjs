@@ -236,6 +236,70 @@ async function audit(page) {
     ]),
   ).toEqual([]);
 }
+test("keyboard focus reveals the entire sort button in a scrolling table", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 520 });
+  const { preview, errors } = await open(page, components.get("data-table"));
+  const container = preview.locator('[data-slot="table-container"]').first();
+  const table = container.getByRole("table");
+  // A wider data set also exercises compact tables that otherwise fit the demo.
+  await table.evaluate((el) => {
+    el.style.minWidth = "280px";
+  });
+  const head = table.locator("thead");
+  const controls = head.getByRole("checkbox").or(head.getByRole("button"));
+  const sort = head.getByRole("button").last();
+  for (const dir of ["ltr", "rtl"]) {
+    await container.evaluate((el, dir) => {
+      el.dir = dir;
+      el.scrollLeft = 0;
+    }, dir);
+    await expect.poll(() => container.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    await controls.nth(-2).press("Tab");
+    await expect(sort).toBeFocused();
+    await expect
+      .poll(() =>
+        sort.evaluate((el) => {
+          const bounds = el.closest('[data-slot="table-container"]').getBoundingClientRect();
+          const { left, right } = el.getBoundingClientRect();
+          return left >= bounds.left - 1 && right <= bounds.right + 1;
+        }),
+      )
+      .toBe(true);
+    await page.keyboard.press("Shift+Tab");
+    await expect(controls.nth(-2)).toBeFocused();
+  }
+  expect(errors).toEqual([]);
+});
+
+test("reverse tabbing reveals the focused demo button below the sticky header", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  const { preview, errors } = await open(page, components.get("button"));
+  const button = preview.getByRole("button").first();
+  // Start immediately after a control that has scrolled behind the navigation.
+  const marker = await button.evaluateHandle((el) => {
+    const next = document.createElement("span");
+    next.tabIndex = -1;
+    el.after(next);
+    next.focus({ preventScroll: true });
+    window.scrollBy({ top: el.getBoundingClientRect().top, behavior: "instant" });
+    return next;
+  });
+  await page.keyboard.press("Shift+Tab");
+  await marker.evaluate((el) => el.remove());
+  await expect(button).toBeFocused();
+  await expect
+    .poll(() =>
+      button.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      }),
+    )
+    .toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test("dialog contains focus and returns it after Escape", async ({ page }) => {
   const { preview } = await open(page, components.get("dialog"));
   const trigger = preview.getByRole("button", { name: site.dialog, exact: true }).first();
@@ -530,7 +594,7 @@ for (const name of ["dropdown-menu", "context-menu", "tooltip"]) {
       name === "context-menu"
         ? preview.locator('[data-slot="context-menu-trigger"]').first()
         : preview.getByRole("button").first();
-    await trigger.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await trigger.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
     if (name === "tooltip") await trigger.hover();
     else await trigger.press(name === "context-menu" ? "Shift+F10" : "Enter");
     const popup = page.locator('[data-slot="' + name + '-content"]').first();
