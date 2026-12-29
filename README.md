@@ -156,7 +156,7 @@ npx shadcn@latest add https://neobrutal-ui.andongmin.com/r/dialog.json
 <details>
 <summary>Run the documentation locally and contribute</summary>
 
-Use Node.js 24+ and npm:
+Use Node.js 26.15.1 and npm.
 
 ```bash
 git clone https://github.com/andongmin94/neobrutal-ui.git
@@ -180,7 +180,7 @@ registry responses and core browser interactions.
 
 Deploy the documentation with Cloudflare Workers Static Assets using
 [`docs/wrangler.jsonc`](docs/wrangler.jsonc). In Workers Builds, connect this repository's
-`main` branch, set the root directory to `docs`, use Node.js 24, and set the build command
+`main` branch, set the root directory to `docs`, set `NODE_VERSION=26.15.1`, and set the build command
 to `npm run build` and deploy command to `npm run deploy:cloudflare`. The existing prebuild also
 builds and synchronizes the registry. Only `docs/dist/public` is published; no Worker script
 or server runtime is required.

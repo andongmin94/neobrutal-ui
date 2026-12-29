@@ -58,7 +58,7 @@ The `docs-review-*` artifacts retain comprehensive per-project local results and
 
 ## Static hosting
 
-Cloudflare Workers serves `docs/dist/public` using `docs/wrangler.jsonc`. The build runs in the `docs` directory with Node.js 24 and `npm run build`; deployment uses `npm run deploy:cloudflare` with the pinned Wrangler version. Workers Builds selects the framework's native Cloudflare adapter automatically and provides `WORKERS_CI_COMMIT_SHA` for the exact build marker. Normal local and GitHub builds keep the Node adapter used by `fumapress start`.
+Cloudflare Workers serves `docs/dist/public` using `docs/wrangler.jsonc`. The build runs in the `docs` directory with Node.js 26.15.1 and `npm run build`. Deployment uses `npm run deploy:cloudflare` with the pinned Wrangler version. Workers Builds selects the framework's native Cloudflare adapter automatically and provides `WORKERS_CI_COMMIT_SHA` for the exact build marker. Normal local and GitHub builds keep the Node adapter used by `fumapress start`.
 
 The static configuration drops trailing slashes and serves the generated `404.html` for missing paths. It does not rewrite missing routes to the home page. Published output includes nested HTML routes, `RSC/R/*.txt` navigation payloads, `/api/search.json`, registry JSON and hashed assets. `docs/public/_headers` gives the search index its JSON content type and marks only hashed assets immutable; HTML, RSC and registry responses retain normal revalidation.
 
