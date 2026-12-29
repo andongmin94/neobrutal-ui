@@ -605,18 +605,23 @@ test("controlled checks keep the app selection on reset unless the app clears it
 });
 
 if (hasNumberField)
-  test("combobox resets selection separately from the controlled query", async ({ page }) => {
-    await mount(page, "SearchSelection");
-    const fruit = page.getByRole("combobox", { name: "Fruit" });
-    await fruit.fill("Blue");
-    await expect(page.getByRole("option", { name: "Blueberry" })).toBeVisible();
-    await fruit.press("ArrowDown");
-    await fruit.press("Enter");
-    await expect.poll(() => submitted(page)).toEqual({ fruit: "Blueberry" });
-    await page.getByRole("button", { name: "Reset" }).press("Enter");
-    await expect(fruit).toHaveValue("Apple");
-    await expect.poll(() => submitted(page)).toEqual({ fruit: "Apple" });
-  });
+  for (const [example, title] of [
+    ["SearchSelection", "combobox resets selection separately from the controlled query"],
+    ["ClosingSelection", "combobox keeps the reset query when the previous popup finishes closing"],
+  ]) {
+    test(title, async ({ page }) => {
+      await mount(page, example);
+      const fruit = page.getByRole("combobox", { name: "Fruit" });
+      await fruit.fill("Blue");
+      await expect(page.getByRole("option", { name: "Blueberry" })).toBeVisible();
+      await fruit.press("ArrowDown");
+      await fruit.press("Enter");
+      await expect.poll(() => submitted(page)).toEqual({ fruit: "Blueberry" });
+      await page.getByRole("button", { name: "Reset" }).press("Enter");
+      await expect.poll(() => submitted(page)).toEqual({ fruit: "Apple" });
+      await expect(fruit).toHaveValue("Apple");
+    });
+  }
 
 test("aria-disabled submit actions retain focus without clicking or submitting", async ({
   page,

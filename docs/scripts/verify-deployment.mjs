@@ -77,18 +77,17 @@ export async function probeDeployment(origin, expectedCommit, signal) {
     // Settle the whole batch before retrying so outstanding requests never overlap polls.
     const results = await Promise.allSettled(
       assets.slice(offset, offset + 4).map(async (url) => {
-        const response = await request(url, { method: "HEAD" });
-        try {
-          assert.equal(response.status, 200, `${url} must return 200`);
-          const css = new URL(url).pathname.endsWith(".css");
-          assert.match(
-            response.headers.get("content-type") ?? "",
-            css ? /^text\/css(?:\s*;|$)/i : /^(?:text|application)\/javascript(?:\s*;|$)/i,
-            `${url} must return ${css ? "CSS" : "JavaScript"}`,
-          );
-        } finally {
-          await response.body?.cancel();
-        }
+        // Check the browser's GET path. A successful HEAD can still precede a 404 for the module.
+        const response = await request(url);
+        const body = await response.arrayBuffer();
+        assert.equal(response.status, 200, `${url} must return 200`);
+        const css = new URL(url).pathname.endsWith(".css");
+        assert.match(
+          response.headers.get("content-type") ?? "",
+          css ? /^text\/css(?:\s*;|$)/i : /^(?:text|application)\/javascript(?:\s*;|$)/i,
+          `${url} must return ${css ? "CSS" : "JavaScript"}`,
+        );
+        assert.ok(body.byteLength > 0, `${url} returned an empty asset`);
       }),
     );
     const failed = results.find((result) => result.status === "rejected");

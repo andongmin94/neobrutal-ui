@@ -29,7 +29,8 @@ async function fixture(t, overrides = {}) {
     methods.push({ url: request.url, method: request.method });
     active += 1;
     maxActive = Math.max(maxActive, active);
-    const [status, type, body, delay = 0] = routes[request.url] ?? [404, "text/plain", "not found"];
+    const [status, type, body, delay = 0] = routes[`${request.method} ${request.url}`] ??
+      routes[request.url] ?? [404, "text/plain", "not found"];
     setTimeout(() => {
       response.writeHead(status, { "Content-Type": type });
       response.end(body);
@@ -64,9 +65,14 @@ test("a matching deployment marker cannot hide a missing home", async (t) => {
   assert.deepEqual(site.requests, ["/build-info.json", route]);
 });
 
-test("a missing modulepreload blocks readiness", async (t) => {
-  const site = await fixture(t, { "/assets/shared.js": [404, "text/html", "not found"] });
+test("a modulepreload must be downloadable even when HEAD succeeds", async (t) => {
+  const site = await fixture(t, { "GET /assets/shared.js": [404, "text/html", "not found"] });
   await assert.rejects(probeDeployment(site.origin, commit), /shared\.js must return 200/);
+});
+
+test("an empty JavaScript response blocks readiness", async (t) => {
+  const site = await fixture(t, { "/assets/client.js": [200, "text/javascript", ""] });
+  await assert.rejects(probeDeployment(site.origin, commit), /client\.js returned an empty asset/);
 });
 
 test("HTML returned with 200 at a JavaScript URL blocks readiness", async (t) => {
@@ -130,7 +136,7 @@ test("available modules report ready with unique local assets and at most four r
   assert.ok(
     site.methods
       .filter((request) => request.url.startsWith("/assets/"))
-      .every((request) => request.method === "HEAD"),
+      .every((request) => request.method === "GET"),
   );
 });
 

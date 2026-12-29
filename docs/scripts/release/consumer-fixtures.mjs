@@ -178,10 +178,19 @@ function Codes() {
 ${
   hasNumberField
     ? `
-function SearchSelection() {
+function SearchSelection({ pendingClose = false }) {
   const [query, setQuery] = React.useState("Apple");
-  return <form onReset={()=>setQuery("Apple")}>
-    <Combobox name="fruit" items={["Apple","Blueberry"]} inputValue={query} onInputValueChange={setQuery} defaultValue="Apple">
+  const actions = React.useRef(null);
+  function reset() {
+    setQuery("Apple");
+    // End the previous popup's exit after the form updates its query, before the next task.
+    if (pendingClose) queueMicrotask(() => actions.current?.unmount());
+  }
+  return <form onReset={reset}>
+    <Combobox name="fruit" items={["Apple","Blueberry"]} inputValue={query} onInputValueChange={setQuery} defaultValue="Apple"
+      actionsRef={actions} onOpenChange={(open, details) => {
+        if (pendingClose && !open) details.preventUnmountOnClose();
+      }}>
       <ComboboxInput aria-label="Fruit"/>
       <ComboboxContent><ComboboxList>{item => <ComboboxItem key={item} value={item}>{item}</ComboboxItem>}</ComboboxList></ComboboxContent>
     </Combobox>
@@ -488,7 +497,7 @@ ${
 const Example = {
   Composition, Controls, Guards, Controlled, Actions, Slides, Archive, Timings, Codes, Report,
   Plans, Shortcuts, Activity, Latency, Totals, Connected, ActionList, MenuActions, Topics, Editor,
-  ${hasNumberField ? "Ticker, Records, SearchSelection, DueDate, PendingEditor, PendingSettings, PendingRecords," : "Payments,"}
+  ${hasNumberField ? "Ticker, Records, SearchSelection, DueDate, PendingEditor, PendingSettings, PendingRecords, ClosingSelection: () => <SearchSelection pendingClose/>," : "Payments,"}
   ${glass ? "Inquiry, Dates, Traffic," : ""}
   ${nativeSelect ? "" : "Allocation, Funnel,"}
 }[document.body.dataset.example];
