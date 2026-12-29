@@ -71,19 +71,17 @@ async function fits(documents) {
       .poll(() => doc.evaluate((el) => el.scrollWidth - el.clientWidth))
       .toBeLessThanOrEqual(1);
 }
-async function checkNarrowData(page, preview) {
-  await page.setViewportSize({ width: 320, height: 520 });
-  const summary = preview.locator("details > summary").first();
-  await summary.press("Enter");
-  const table = preview.getByRole("table");
-  await expect(table).toBeVisible();
-  const split = await table.evaluate((el) => {
+async function expectWholeWords(elements) {
+  await expect(elements.first()).toBeVisible();
+  const split = await elements.evaluateAll((cells) => {
     const range = document.createRange();
     const broken = [];
-    // Headers may wrap between words. Values such as $16,400 must remain intact.
-    for (const cell of el.querySelectorAll("th, td")) {
-      for (const node of cell.childNodes) {
-        if (node.nodeType !== Node.TEXT_NODE) continue;
+    // Labels may wrap between words. Values such as $16,400 must remain intact.
+    for (const cell of cells) {
+      const words = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      while (words.nextNode()) {
+        const node = words.currentNode;
+        if (node.parentElement.closest("svg, .sr-only")) continue;
         for (const word of node.data.matchAll(/\S+/g)) {
           range.setStart(node, word.index);
           range.setEnd(node, word.index + word[0].length);
@@ -97,6 +95,15 @@ async function checkNarrowData(page, preview) {
     return broken;
   });
   expect(split).toEqual([]);
+}
+
+async function checkNarrowData(page, preview) {
+  await page.setViewportSize({ width: 320, height: 520 });
+  const summary = preview.locator("details > summary").first();
+  await summary.press("Enter");
+  const table = preview.getByRole("table");
+  await expect(table).toBeVisible();
+  await expectWholeWords(table.locator("th, td"));
   const region = table.locator("..");
   if (await region.evaluate((el) => el.scrollWidth > el.clientWidth + 1)) {
     await expect(region).toHaveAccessibleName(/\S/);
@@ -192,6 +199,12 @@ for (const item of pages) {
       if (item.kind === "chart") {
         await checkNarrowData(page, preview);
         await fits(documents);
+      } else if (item.kind === "template" && /cms|data-manager/.test(item.name)) {
+        await page.setViewportSize({ width: 320, height: 520 });
+        await expectWholeWords(
+          preview.locator('table button, [role="group"] button[aria-pressed]'),
+        );
+        await fits(documents);
       }
       expect(errors).toEqual([]);
     });
@@ -281,6 +294,7 @@ test("keyboard focus reveals the entire sort button in a scrolling table", async
   const { preview, errors } = await open(page, components.get("data-table"));
   const container = preview.locator('[data-slot="table-container"]').first();
   const table = container.getByRole("table");
+  await expectWholeWords(table.locator("thead button"));
   // A wider data set also exercises compact tables that otherwise fit the demo.
   await table.evaluate((el) => {
     el.style.minWidth = "280px";

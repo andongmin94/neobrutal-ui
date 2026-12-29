@@ -507,7 +507,7 @@ export default function CmsTemplate({
               <div
                 role="group"
                 aria-label="Filter posts by status"
-                className="grid h-10 w-full grid-cols-3 overflow-hidden rounded-base border-2 border-border bg-secondary-background"
+                className="flex min-h-10 w-full overflow-hidden rounded-base border-2 border-border bg-secondary-background"
               >
                 {STATUS_TABS.map((tab) => {
                   const isActive = statusFilter === tab.value;
@@ -518,7 +518,7 @@ export default function CmsTemplate({
                       type="button"
                       aria-pressed={isActive}
                       className={
-                        "relative h-full min-w-0 border-0 border-r-2 border-border px-2 text-sm font-heading outline-none transition-colors last:border-r-0 focus-visible:z-10 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring " +
+                        "relative min-w-0 flex-auto border-0 border-r-2 border-border px-1 text-sm font-heading outline-none transition-colors last:border-r-0 focus-visible:z-10 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring " +
                         (isActive
                           ? "bg-main text-main-foreground"
                           : "bg-secondary-background text-foreground hover:bg-background")
