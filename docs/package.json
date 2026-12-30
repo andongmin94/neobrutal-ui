@@ -9,6 +9,7 @@
     "prebuild": "npm ci --prefix ../registry && npm run build --prefix ../registry",
     "build": "npm run build:site",
     "build:site": "npm run generate && node scripts/write-build-info.mjs && fumapress build",
+    "postbuild:site": "node scripts/asset-headers.mjs",
     "start": "fumapress start",
     "deploy:cloudflare": "wrangler deploy",
     "format": "oxlint --fix --no-error-on-unmatched-pattern src scripts tests components i18n press.config.tsx vite.config.ts playwright*.config.ts && oxfmt --write --no-error-on-unmatched-pattern src scripts tests components i18n press.config.tsx vite.config.ts playwright*.config.ts tsconfig.json package.json .oxlintrc.json .oxfmtrc.json",

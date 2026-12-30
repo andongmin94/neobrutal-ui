@@ -14,6 +14,14 @@ test("each published registry file matches the checked-out build", async ({ requ
       }),
     );
 });
+
+test("a missing deployment chunk cannot inherit an immutable cache policy", async ({ request }) => {
+  const response = await request.get("/assets/missing-chunk-01234567.js");
+  expect(response.status()).toBe(404);
+  expect(response.headers()["cache-control"]).toMatch(/\b(?:no-store|no-cache|max-age=0)\b/);
+  expect(response.headers()["cache-control"]).not.toContain("immutable");
+});
+
 test("published pages hydrate and deliver a dialog, chart and CMS editor", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (err) => errors.push(err.message));
