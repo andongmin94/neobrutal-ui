@@ -34,6 +34,7 @@ ${nativeSelect ? "" : chartImport("WorkAllocation", "work-allocation")}
 ${nativeSelect ? "" : chartImport("SignupConversion", "signup-conversion")}
 ${hasNumberField ? `import { DatePicker } from "${ui}/date-picker";` : ""}
 ${glass ? 'import { CmsTemplate as CMS } from "@/components/liquid-glass/templates/template-cms";' : hasNumberField ? 'import { CmsWorkspace as CMS } from "@/components/blocks/cms";' : 'import CMS from "@/blocks/templates/cms-template";'}
+${glass ? 'import { LinkHubTemplate as LinkHub } from "@/components/liquid-glass/templates/template-link-hub";' : nativeSelect ? 'import { LinkHub } from "@/components/blocks/link-hub";' : 'import LinkHub from "@/blocks/templates/link-hub-template";'}
 import { SidebarProvider } from "${ui}/sidebar";
 ${chartImport("BuildDuration", "build-duration")}
 ${chartImport("InstallDiagnostics", "install-diagnostics")}
@@ -67,6 +68,68 @@ import { DataManagerTemplate } from "${ui}/templates/template-data-manager";
 import { BlogTemplate } from "${ui}/templates/template-blog";
 import { demoPosts } from "${ui}/templates/blog-data";`
     : ""
+}
+
+function CommandForm() {
+  const [locked, lock] = React.useState(false);
+  const [result, set] = React.useState("idle");
+  return <form onSubmit={event=>{event.preventDefault();set("submitted")}}>
+    <Command label="Tools">
+      <CommandInput placeholder="Find tools" />
+      <CommandList>
+        <CommandItem value="chart 버튼" disabled={locked} onSelect={()=>set("chart")}>Chart 버튼</CommandItem>
+        <CommandItem value="report" onSelect={()=>set("report")}>Report</CommandItem>
+      </CommandList>
+    </Command>
+    <button type="button" onClick={()=>lock(true)}>Lock chart</button>
+    <button type="submit">Save</button>
+    <output>{result}</output>
+  </form>;
+}
+
+function Track() {
+  const [locked, lock] = React.useState(true);
+  const [changes, changed] = React.useReducer(n=>n+1,0);
+  return <form style={{width:260}}>
+    <fieldset disabled={locked}>
+      <Slider name="level" dir="rtl" aria-label="Level" defaultValue={[20]} onValueChange={changed}/>
+    </fieldset>
+    <button type="button" onClick={()=>lock(false)}>Unlock</button>
+    <output>{changes}</output>
+  </form>;
+}
+
+function Groups() {
+  const [less,refresh] = React.useReducer(b=>!b,false);
+  const links = ["Work","Code","News"].map(group=>({
+    id:group, group, detail:"Link",description:"Link",href:"#"+group,label:group+" link",title:group+" link"
+  }));
+  return <>
+    <button onClick={refresh}>Refresh links</button>
+    <LinkHub profile={{name:"User",initials:"AB",email:"a@example.com",handle:"user",bio:"Bio"}}
+      ${glass ? "destinations" : "links"}={less ? links.slice(1) : links}/>
+  </>;
+}
+
+function RepeatedLabels() {
+  const [short,refresh] = React.useState(false);
+  const rows = (short ? [["Fri",23]] : [["Mon",11],["Mon",15],["Fri",23]]).map(([label,n])=>({
+    label, day:label, release:label, period:label, sprint:label, build:label,
+    p50Ms:1,p95Ms:n,p50:1,p95:n,installs:n,updates:2,planned:3,delivered:n,
+    cold:n,warm:1,coldSeconds:n,cachedSeconds:1, stage:label, durationMs:n
+  }));
+  return <>
+    <button onClick={()=>refresh(true)}>Replace history</button>
+    <ReleaseActivity data={rows}/>
+    <ServiceLatency data={rows}/>
+    <BuildDuration data={rows}/>
+    <DeliveryCapacity data={rows}/>
+    <InstallDiagnostics data={rows}/>
+  </>;
+}
+
+function FineLatency() {
+  return <ServiceLatency data={[{label:"Sat",day:"Sat",p50:1,p50Ms:1,p95Ms:300.0004,p95:300.0004}]} budgetMs={300}/>;
 }
 
 function Controls() {
@@ -178,7 +241,7 @@ function Codes() {
 ${
   hasNumberField
     ? `
-function SearchSelection({ pendingClose = false }) {
+function SearchSelection({ pendingClose = false, empty = false }) {
   const [query, setQuery] = React.useState("Apple");
   const actions = React.useRef(null);
   function reset() {
@@ -187,7 +250,7 @@ function SearchSelection({ pendingClose = false }) {
     if (pendingClose) queueMicrotask(() => actions.current?.unmount());
   }
   return <form onReset={reset}>
-    <Combobox name="fruit" items={["Apple","Blueberry"]} inputValue={query} onInputValueChange={setQuery} defaultValue="Apple"
+    <Combobox name="fruit" items={["Apple","Blueberry"]} inputValue={query} onInputValueChange={setQuery} defaultValue={empty ? null : "Apple"}
       actionsRef={actions} onOpenChange={(open, details) => {
         if (pendingClose && !open) details.preventUnmountOnClose();
       }}>
@@ -342,6 +405,7 @@ function Funnel() {
   const [last, set] = React.useState(-5);
   const data = [100,35,last].map((people,i)=>({stage:"Stage "+i,people}));
   return <>
+    <button onClick={()=>set(110)}>Increasing stages</button>
     <button onClick={()=>set(0)}>Zero completed</button>
     <SignupConversion data={data}/>
   </>;
@@ -450,9 +514,9 @@ const PendingSettings = () => <Settings
   onSave={holdSave}
 />;
 
-function Records({onSave = async draft=>({...draft,id:"k1"})}) {
+function Records({onSave = async draft=>({...draft,id:"k1"}), dueDate="2026-11-05"}) {
   const records = ["Alpha","Beta","Gamma"].map((name,i) => ({
-    id:"k"+i, name, title:name, owner:"Mina", status:"${glass ? "Active" : "active"}", dueDate:"2026-11-05",updated:"2026-11-05"
+    id:"k"+i, name, title:name, owner:"Mina", status:"${glass ? "Active" : "active"}", dueDate,updated:"2026-11-05"
   }));
   return <DataManagerTemplate initialRecords={records} onSave={onSave}/>;
 }`
@@ -495,9 +559,11 @@ ${
     : ""
 }
 const Example = {
+  CommandForm, Track, Groups, RepeatedLabels, FineLatency,
   Composition, Controls, Guards, Controlled, Actions, Slides, Archive, Timings, Codes, Report,
   Plans, Shortcuts, Activity, Latency, Totals, Connected, ActionList, MenuActions, Topics, Editor,
-  ${hasNumberField ? "Ticker, Records, SearchSelection, DueDate, PendingEditor, PendingSettings, PendingRecords, ClosingSelection: () => <SearchSelection pendingClose/>," : "Payments,"}
+  ${hasNumberField ? "Ticker, Records, SearchSelection, DueDate, PendingEditor, PendingSettings, PendingRecords, ClosingSelection: () => <SearchSelection pendingClose/>, EmptySelection: () => <SearchSelection pendingClose empty/>," : "Payments,"}
+  ${nativeSelect ? 'InvalidRecord: () => <Records dueDate="2026-02-30" onSave={async record=>{window.savedRecord=record;return record}}/>,' : ""}
   ${glass ? "Inquiry, Dates, Traffic," : ""}
   ${nativeSelect ? "" : "Allocation, Funnel,"}
 }[document.body.dataset.example];

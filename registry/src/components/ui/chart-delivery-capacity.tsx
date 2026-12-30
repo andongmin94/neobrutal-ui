@@ -204,8 +204,8 @@ export default function ChartDeliveryCapacity({
               </tr>
             </thead>
             <tbody>
-              {data.map((row) => (
-                <tr key={row.sprint}>
+              {data.map((row, index) => (
+                <tr key={index}>
                   <th scope="row" className="py-3 pr-2">
                     {row.sprint}
                   </th>

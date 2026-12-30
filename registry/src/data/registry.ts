@@ -195,7 +195,7 @@ const UI = [
     categories: ["navigation", "search"],
     type: "registry:ui",
     dependencies: ["cmdk"],
-    registryDependencies: ["dialog"],
+    registryDependencies: ["dialog", "input"],
     files: [
       {
         path: "src/components/ui/command.tsx",

@@ -33,6 +33,7 @@ function Slider({
   const slider = (
     <SliderPrimitive.Root<number[]>
       key={reset.key}
+      dir={dir}
       data-slot="slider"
       aria-label={values.length > 1 ? ariaLabel : undefined}
       aria-labelledby={values.length > 1 ? ariaLabelledBy : undefined}
@@ -50,7 +51,13 @@ function Slider({
       {...props}
       ref={reset.ref}
     >
-      <SliderPrimitive.Control className="relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-[orientation=vertical]:h-full data-[orientation=vertical]:min-h-44 data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col">
+      <SliderPrimitive.Control
+        onPointerDownCapture={(event) => {
+          // A disabled fieldset disables the native thumb but not the track.
+          if (event.currentTarget.querySelector("input:disabled")) event.preventDefault();
+        }}
+        className="relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-[orientation=vertical]:h-full data-[orientation=vertical]:min-h-44 data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col"
+      >
         <SliderPrimitive.Track
           data-slot="slider-track"
           className="relative h-3 w-full grow overflow-hidden rounded-base border-2 border-border bg-secondary-background select-none data-[orientation=vertical]:h-full data-[orientation=vertical]:w-3"

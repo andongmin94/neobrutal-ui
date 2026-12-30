@@ -166,8 +166,8 @@ export default function ChartServiceLatency({
               </tr>
             </thead>
             <tbody>
-              {data.map((row) => (
-                <tr key={row.day}>
+              {data.map((row, index) => (
+                <tr key={index}>
                   <th scope="row" className="py-2 pr-3">
                     {row.day}
                   </th>

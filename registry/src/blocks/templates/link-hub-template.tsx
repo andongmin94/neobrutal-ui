@@ -27,10 +27,8 @@ export default function LinkHubTemplate({ profile, links }: LinkHubTemplateProps
   const [copyState, setCopyState] = useState<{ email: string; message: string } | null>(null);
   const copyRequest = useRef(0);
   const groups = [...new Set(links.map((link) => link.group))];
-  const selectedGroup = group !== null && groups.includes(group) ? group : null;
-  const filteredLinks = links.filter(
-    (link) => selectedGroup === null || link.group === selectedGroup,
-  );
+  if (group !== null && !groups.includes(group)) setGroup(null);
+  const filteredLinks = links.filter((link) => group === null || link.group === group);
 
   async function copyEmail() {
     const email = profile.email;
@@ -74,8 +72,8 @@ export default function LinkHubTemplate({ profile, links }: LinkHubTemplateProps
             <Button
               type="button"
               size="sm"
-              variant={selectedGroup === null ? "default" : "neutral"}
-              aria-pressed={selectedGroup === null}
+              variant={group === null ? "default" : "neutral"}
+              aria-pressed={group === null}
               onClick={() => setGroup(null)}
             >
               All links
@@ -86,8 +84,8 @@ export default function LinkHubTemplate({ profile, links }: LinkHubTemplateProps
                 type="button"
                 size="sm"
                 className="h-auto min-h-9 max-w-full whitespace-normal py-1.5 wrap-anywhere"
-                variant={selectedGroup === item ? "default" : "neutral"}
-                aria-pressed={selectedGroup === item}
+                variant={group === item ? "default" : "neutral"}
+                aria-pressed={group === item}
                 onClick={() => setGroup(item)}
               >
                 {item}

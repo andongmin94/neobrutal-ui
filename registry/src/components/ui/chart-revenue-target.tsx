@@ -173,8 +173,8 @@ export default function ChartRevenueTarget({
               </tr>
             </thead>
             <tbody>
-              {data.map((row) => (
-                <tr key={row.week}>
+              {data.map((row, index) => (
+                <tr key={index}>
                   <th scope="row" className="py-2 pr-3">
                     {row.week}
                   </th>

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Command as CommandPrimitive } from "cmdk";
+import { guardInputComposition } from "@/components/ui/input";
 
 import { cn } from "@/lib/utils";
 import {
@@ -104,6 +105,10 @@ function CommandInput({
         aria-label={ariaLabel ?? placeholder ?? "Command search"}
         placeholder={placeholder}
         {...props}
+        onKeyDownCapture={(event) => {
+          guardInputComposition(event);
+          props.onKeyDownCapture?.(event);
+        }}
       />
     </div>
   );
@@ -167,7 +172,9 @@ function CommandSeparator({
 
 function CommandItem({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Item>) {
   return (
+    // Re-register when availability changes so cmdk moves off a disabled selection.
     <CommandPrimitive.Item
+      key={props.disabled ? "disabled" : "enabled"}
       data-slot="command-item"
       className={cn(
         "relative flex cursor-default items-center gap-2 rounded-base px-2 py-1.5 text-sm text-main-foreground outline-0 outline-main-foreground select-none aria-selected:outline-2 data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[selected=true]:outline-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",

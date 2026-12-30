@@ -67,6 +67,9 @@ export default function ChartSignupConversion({
   if (data.some(({ people }) => !Number.isSafeInteger(people) || people < 0)) {
     return <p role="status">Each stage needs a non-negative whole number of people.</p>;
   }
+  if (data.some(({ people }, index) => index > 0 && people > data[index - 1].people)) {
+    return <p role="status">Stage counts cannot increase within a single cohort.</p>;
+  }
   if (!data.length) return <p role="status">No signup conversion data.</p>;
   const counts = data.map((row) => row.people);
   const last = data[data.length - 1];
@@ -197,7 +200,7 @@ export default function ChartSignupConversion({
             </thead>
             <tbody>
               {data.map((row, index) => (
-                <tr key={row.stage}>
+                <tr key={index}>
                   <th scope="row" className="py-2 pr-3">
                     {row.stage}
                   </th>

@@ -360,6 +360,9 @@ if (!nativeSelect) {
     await mount(page, "Funnel");
     await expect(page.getByRole("status")).toContainText("non-negative whole number");
     await expect(page.locator("#root")).not.toContainText(/-\d+%/);
+    await page.getByRole("button", { name: "Increasing stages" }).press("Enter");
+    await expect(page.getByRole("status")).toContainText("cannot increase");
+    await expect(page.locator("tbody tr")).toHaveCount(0);
     await page.getByRole("button", { name: "Zero completed" }).press("Enter");
     await expect(page.locator("tbody tr")).toHaveCount(3);
     await expect(page.locator("#root")).toContainText(/Overall conversion\s*0(?:\.0)?%/);
@@ -855,4 +858,222 @@ if (glass)
       .click();
     await expect(page.getByRole("button", { name: "Back to articles" })).toBeVisible();
     await expect(page.locator("header .lq-journal-byline")).toContainText("Date unavailable");
+  });
+
+test("command composition cannot submit the enclosing form and a disabled selection moves", async ({
+  page,
+  browserName,
+}) => {
+  await mount(page, "CommandForm");
+  const input = page.getByRole("combobox");
+  const result = page.locator("output");
+  await input.fill("chart ");
+  const canceled = await input.evaluate((el) => {
+    const key = new KeyboardEvent("keydown", {
+      key: "Enter",
+      isComposing: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    el.dispatchEvent(key);
+    return key.defaultPrevented;
+  });
+  expect(canceled).toBe(true);
+  if (browserName === "chromium") {
+    const session = await page.context().newCDPSession(page);
+    await session.send("Input.imeSetComposition", {
+      text: "버튼",
+      selectionStart: 2,
+      selectionEnd: 2,
+    });
+    await page.keyboard.press("Enter");
+    await expect(result).toHaveText("idle");
+    await session.send("Input.insertText", { text: "버튼" });
+    await session.detach();
+  }
+  await input.press("Enter");
+  await expect(result).toHaveText("chart");
+  await input.fill("");
+  const report = page.getByRole("option", { name: "Report" });
+  await expect(report).toBeVisible();
+  await input.press("Home");
+  const chart = page.getByRole("option", { name: "Chart 버튼" });
+  await expect(chart).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("button", { name: "Lock chart" }).press("Enter");
+  await expect(chart).toHaveAttribute("aria-selected", "false");
+  await expect(report).toHaveAttribute("aria-selected", "true");
+  await expect(input).toHaveAttribute("aria-activedescendant", await report.getAttribute("id"));
+  await input.press("Enter");
+  await expect(result).toHaveText("report");
+});
+
+test("disabled fieldsets lock the slider track and local RTL aligns the thumb with input", async ({
+  page,
+}) => {
+  await mount(page, "Track");
+  // The isolated consumer has no Tailwind stylesheet. Give the track measurable geometry.
+  await page.addStyleTag({
+    content: `
+    [data-slot=slider] {width:200px}
+    [data-slot=slider] > div {width:200px;position:relative;height:24px}
+    [data-slot=slider-track] {width:100%;height:24px}
+    [data-slot=slider-thumb] {width:16px;height:16px}
+  `,
+  });
+  const slider = page.getByRole("slider");
+  const track = page.locator("[data-slot=slider-track]");
+  await expect(slider).toBeDisabled();
+  await track.click({ position: { x: 120, y: 12 } });
+  await expect(slider).toHaveValue("20");
+  await expect(page.locator("output")).toHaveText("0");
+  await page.getByRole("button", { name: "Unlock" }).press("Enter");
+  expect(await submitted(page)).toEqual({ level: "20" });
+  await track.click({ position: { x: 120, y: 12 } });
+  const value = Number(await slider.inputValue());
+  expect(Math.abs(value - 40)).toBeLessThanOrEqual(2);
+  await expect
+    .poll(async () => {
+      const thumb = await page.locator("[data-slot=slider-thumb]").boundingBox();
+      const bar = await track.boundingBox();
+      return Math.abs(thumb.x + thumb.width / 2 - bar.x - 120);
+    })
+    .toBeLessThan(3);
+  await slider.press("ArrowRight");
+  await expect(slider).toHaveValue(String(value - 1));
+});
+
+test("reset and immediate submission agree and remount preserves the requested focus", async ({
+  page,
+}) => {
+  await mount(page, "Controls");
+  const form = page.locator("form");
+  const code = page.locator('input[name="code"]');
+  const slider = page.getByRole("slider");
+  const defaults = await submitted(page);
+  const targets = [slider, code];
+  if (!nativeSelect) targets.push(page.getByRole("combobox", { name: "Choice" }));
+  if (hasNumberField)
+    targets.push(
+      page.locator('[data-slot="number-field-input"]'),
+      page.getByRole("combobox", { name: "Fruit" }),
+    );
+  else
+    targets.push(
+      page.getByRole("checkbox"),
+      page.getByRole("switch"),
+      page.getByRole("radio", { name: "Option A" }),
+    );
+  for (const field of targets) {
+    await slider.press("ArrowRight");
+    await code.pressSequentially("4259");
+    await expect(slider).toHaveValue("11");
+    await expect(code).toHaveValue("4259");
+    const previous = await field.elementHandle();
+    const data = await form.evaluate((node, focusTarget) => {
+      let values;
+      node.addEventListener(
+        "submit",
+        (event) => {
+          event.preventDefault();
+          values = Object.fromEntries(new FormData(node));
+        },
+        { once: true },
+      );
+      node.reset();
+      focusTarget.focus();
+      node.requestSubmit();
+      return values;
+    }, previous);
+    expect(data).toEqual(defaults);
+    await expect.poll(() => previous.evaluate((node) => node.isConnected)).toBe(false);
+    await expect(field).toBeFocused();
+    expect(await submitted(page)).toEqual(defaults);
+    await previous.dispose();
+  }
+});
+
+if (hasNumberField) {
+  test("canceling radio activation at document level keeps the app and the native group in sync", async ({
+    page,
+  }) => {
+    await mount(page, "Controlled");
+    const option = page.getByRole("radio", { name: "Two" });
+    await page.evaluate(() =>
+      document.addEventListener("click", (event) => event.preventDefault(), { once: true }),
+    );
+    await option.press("Space");
+    await expect(page.locator("output")).toHaveText("false,false,A");
+    expect(await submitted(page)).toEqual({ radio: "A" });
+    await option.press("Space");
+    await expect(page.locator("output")).toHaveText("false,false,B");
+    expect(await submitted(page)).toEqual({ radio: "B" });
+  });
+
+  test("closing an empty combobox cannot clear a query supplied by reset", async ({ page }) => {
+    await mount(page, "EmptySelection");
+    const fruit = page.getByRole("combobox", { name: "Fruit" });
+    await fruit.fill("Bl");
+    await expect(page.getByRole("option", { name: "Blueberry" })).toBeVisible();
+    await fruit.press("Escape");
+    const previous = await fruit.elementHandle();
+    await page.getByRole("button", { name: "Reset" }).press("Enter");
+    await expect.poll(() => previous.evaluate((node) => node.isConnected)).toBe(false);
+    await expect(fruit).toHaveValue("Apple");
+    expect(await submitted(page)).toEqual({ fruit: "" });
+    await previous.dispose();
+  });
+}
+
+test("repeated chart labels leave only the replacement rows after a refresh", async ({ page }) => {
+  await mount(page, "RepeatedLabels");
+  const tables = page.locator("table");
+  await expect(tables).toHaveCount(5);
+  for (const table of await tables.all()) await expect(table.locator("tbody tr")).toHaveCount(3);
+  await page.getByRole("button", { name: "Replace history" }).press("Enter");
+  for (const table of await tables.all()) {
+    const rows = table.locator("tbody tr");
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText("Fri");
+    await expect(rows).toContainText("23");
+  }
+});
+
+test("latency summaries and exact rows distinguish a fractional budget breach", async ({
+  page,
+}) => {
+  await mount(page, "FineLatency");
+  await expect(page.locator("#root")).toContainText(/300\.0004 ms/);
+  await expect(page.locator("#root")).toContainText(/1\s*\/\s*1/);
+  const row = page.locator("tbody tr");
+  await expect(row).toContainText("300.0004");
+  if (glass) await expect(row).toContainText("+0.0004 ms");
+});
+
+test("a removed link group stays cleared when it returns", async ({ page }) => {
+  await mount(page, "Groups");
+  const work = page.getByRole("button", { name: "Work", exact: true });
+  const refresh = page.getByRole("button", { name: "Refresh links" });
+  const links = page.locator("li a");
+  await work.press("Enter");
+  await expect(links).toHaveCount(1);
+  await refresh.press("Enter");
+  await expect(links).toHaveCount(2);
+  await refresh.press("Enter");
+  await expect(work).toHaveAttribute("aria-pressed", "false");
+  await expect(links).toHaveCount(3);
+});
+
+if (nativeSelect)
+  test("an invalid due date stays empty in the record list, editor and save callback", async ({
+    page,
+  }) => {
+    await mount(page, "InvalidRecord");
+    await expect(page.locator("tbody")).not.toContainText("2026-02-30");
+    await page.getByRole("button", { name: "Edit Alpha" }).press("Enter");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.locator('input[name="dueDate"]')).toHaveValue("");
+    await dialog.getByRole("textbox", { name: "Title" }).fill("Revised");
+    await dialog.getByRole("button", { name: "Save record" }).press("Enter");
+    await expect(page.getByRole("button", { name: "Edit Revised" })).toBeVisible();
+    expect(await page.evaluate(() => window.savedRecord.dueDate)).toBe("");
   });

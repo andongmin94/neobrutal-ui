@@ -181,8 +181,8 @@ export default function ChartReleaseActivity({
               </tr>
             </thead>
             <tbody>
-              {data.map((row) => (
-                <tr key={row.release}>
+              {data.map((row, index) => (
+                <tr key={index}>
                   <th scope="row" className="py-3 pr-2">
                     {row.release}
                   </th>
