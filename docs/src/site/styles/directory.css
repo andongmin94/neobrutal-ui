@@ -32,6 +32,18 @@
   line-height: 1.05;
   letter-spacing: -0.045em;
 }
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  .directory-hero h1 {
+    width: fit-content;
+    padding-inline-end: 0.045em;
+    background-image: linear-gradient(90deg, #50525b, #101115);
+    background-clip: text;
+    color: transparent;
+  }
+  .dark .directory-hero h1 {
+    background-image: linear-gradient(90deg, #f9fafb, #bfc2cc);
+  }
+}
 .directory-hero__description {
   max-width: 560px;
   margin: 24px 0;
