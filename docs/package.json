@@ -2,6 +2,11 @@
   "name": "neobrutal-ui-docs",
   "private": true,
   "type": "module",
+  "overrides": {
+    "miniflare": {
+      "ws@8.23.1": "8.23.4"
+    }
+  },
   "scripts": {
     "generate": "tsx src/scripts/generate-charts-ts.ts",
     "predev": "npm run generate",
