@@ -1,4 +1,6 @@
 .directory-page {
+  --main: #545967;
+  --main-foreground: #fff;
   display: flex;
   flex: 1 0 auto;
   min-height: 0;
